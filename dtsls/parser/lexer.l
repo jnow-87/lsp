@@ -17,9 +17,8 @@
 	#include <stdlib.h>
 
 
-	/* define YY_USER_ACTION, executed for every token, before excuting its
-	 * action code
-	 */
+	/* macros */
+	// define YY_USER_ACTION, executed for every token, before excuting its action code
 	#define YY_USER_ACTION { \
 		/* update location based on current token */ \
 		dtslslloc.first_line = dtslslloc.last_line = dtsls_line; \
@@ -30,6 +29,10 @@
 
 	#define INC_LINE { dtsls_col = 1; ++dtsls_line; }
 
+	#define STRVAL(token)	dtsls_parser_strcpy(dtslslval.s, dtslstext, dtslsleng, token)
+
+
+	/* static variables */
 	static unsigned int dtsls_col = 1;
 	static unsigned int dtsls_line = 1;
 %}
@@ -46,14 +49,14 @@
 	/* keywords */
 #[ \t]*include[ \t]*			{ BEGIN INCLUDE; return T_INCLUDE; }
 <INCLUDE>[<>\"]					{ return dtslstext[0]; }
-<INCLUDE>[a-zA-Z0-9\/\._-]+		{ dtslslval.str.s = dtslstext; dtslslval.str.len = dtslsleng; return T_HEADER; }
+<INCLUDE>[a-zA-Z0-9\/\._-]+		{ return STRVAL(T_HEADER); }
 <INCLUDE>\n						{ INC_LINE; BEGIN INITIAL; }
 
 #[ \t]*define					{ BEGIN DEFINE; return T_DEFINE; }
 <DEFINE>[ \t]					{ }
-<DEFINE>[a-zA-Z0-9_]+			{ dtslslval.str.s = dtslstext; dtslslval.str.len = dtslsleng; return T_IDFR; }
-<DEFINE>[a-zA-Z0-9_\[\]\.]+		{ dtslslval.str.s = dtslstext; dtslslval.str.len = dtslsleng; return T_VALUE; }
-<DEFINE>\([a-zA-Z0-9_,\. ]*\)	{ dtslslval.str.s = dtslstext; dtslslval.str.len = dtslsleng; return T_SIGNATURE; }
+<DEFINE>[a-zA-Z0-9_]+			{ return STRVAL(T_IDFR); }
+<DEFINE>[a-zA-Z0-9_\[\]\.]+		{ return STRVAL(T_VALUE); }
+<DEFINE>\([a-zA-Z0-9_,\. ]*\)	{ return STRVAL(T_SIGNATURE); }
 <DEFINE>\\\r?\n.*				{ INC_LINE; /* skip over line concatenations using '\\' */}
 <DEFINE>\r?\n					{ INC_LINE; BEGIN INITIAL; }
 <DEFINE>.						{ return dtslstext[0]; }
