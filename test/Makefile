@@ -11,6 +11,8 @@ bin-y := test
 
 test-y := \
 	main.o \
+	map.o \
+	math.o \
 	dtsls/
 
 
