@@ -46,9 +46,8 @@ char *file_read(char const *path){
 	return text;
 }
 
-int file_locate_identifier(char const *text, size_t line, size_t column, char *idfr, size_t idfr_max, bool trunc){
+size_t file_offset(char const *text, size_t line, size_t column){
 	size_t i = 0;
-	size_t start;
 
 
 	/* locate character in text */
@@ -61,25 +60,32 @@ int file_locate_identifier(char const *text, size_t line, size_t column, char *i
 	// move to column
 	for(; column>1 && text[i]!=0; column--){
 		if(text[i++] == '\n')
-			return -1;
+			break;
 	}
 
+	return i;
+}
+
+int file_locate_identifier(char const *text, size_t offset, char *idfr, size_t idfr_max, bool trunc){
+	size_t start;
+
+
 	// check character
-	if(!iskeyword(text[i]))
+	if(!iskeyword(text[offset]))
 		return -1;
 
 	/* extract identifier */
-	// find start
-	for(start=i; start>0 && iskeyword(text[start - 1]); start--);
+	// find offset
+	for(start=offset; start>0 && iskeyword(text[start - 1]); start--);
 
 	// find end
 	if(!trunc)
-		for(; iskeyword(text[i + 1]); i++);
+		for(; iskeyword(text[offset + 1]); offset++);
 
 	/* copy text */
-	i = MIN(idfr_max - 1, i - start + 1);
-	strncpy(idfr, text + start, i);
-	idfr[i] = 0;
+	offset = MIN(idfr_max - 1, offset - start + 1);
+	strncpy(idfr, text + start, offset);
+	idfr[offset] = 0;
 
 	return 0;
 }

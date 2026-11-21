@@ -57,7 +57,7 @@ static void *definition(char const *uri, size_t line, size_t column){
 	if(file == NULL)
 		return lsp_result_error("file not in symbol table");
 
-	if(file_locate_identifier(file->text, line, column, name, sizeof(name), false) != 0)
+	if(file_locate_identifier(file->text, file_offset(file->text, line, column), name, sizeof(name), false) != 0)
 		return lsp_list_init();
 
 	items = lsp_list_init();
@@ -117,7 +117,7 @@ static void *completion(char const *uri, size_t line, size_t column){
 
 	items = lsp_list_init();
 
-	if(file_locate_identifier(file->text, line, column - 1, name, sizeof(name), true) != 0)
+	if(file_locate_identifier(file->text, file_offset(file->text, line, column) - 1, name, sizeof(name), true) != 0)
 		return items;
 
 	match_symbols(name, file, items);
