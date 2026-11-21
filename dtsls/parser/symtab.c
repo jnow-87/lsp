@@ -48,7 +48,7 @@ int symtab_update(char const *file_name, char const *text){
 		VERBOSE("parse file %s", ((file_t*)staged_files->payload)->path);
 
 		dtslsparse(staged_files->payload);
-		list_rm(&staged_files, staged_files);
+		list_rm(&staged_files, staged_files->payload);
 	}
 
 	return 0;
@@ -194,7 +194,7 @@ static void file_reset(file_t *file){
 	symbol_t *sym;
 
 
-	list_rm(&files, list_find(files, file));
+	list_rm(&files, file);
 
 	list_for_each(file->symbols, sym)
 		sym_free(sym);
@@ -265,7 +265,7 @@ static char const *file_resolve(char const *name, size_t name_len, file_t *paren
 }
 
 static void sym_free(symbol_t *sym){
-	list_rm(&symbols, list_find(symbols, sym));
+	list_rm(&symbols, sym);
 
 	free((void*)sym->name);
 	free((void*)sym->signature);
