@@ -20,7 +20,6 @@ typedef struct file_t{
 	char const *uri,
 			   *path,
 			   *text;
-	size_t text_len;
 
 	list_t *header,
 		   *symbols;
