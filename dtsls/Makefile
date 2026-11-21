@@ -10,10 +10,10 @@
 bin-y := dtsls
 
 dtsls-y := \
-	main.o \
 	config.o \
 	lsp.o \
 	lsp/ \
+	main.o \
 	parser/ \
 	utils/
 

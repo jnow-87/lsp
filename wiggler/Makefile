@@ -11,9 +11,9 @@ bin-y := wiggler
 
 
 wiggler-y := \
-	main.o \
-	cmds.o \
 	cmds.hash.o \
+	cmds.o \
+	main.o \
 	lsp/ \
 	utils/
 
