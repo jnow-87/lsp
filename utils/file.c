@@ -7,6 +7,7 @@
 
 
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <ctype.h>
@@ -88,6 +89,15 @@ int file_locate_identifier(char const *text, size_t offset, char *idfr, size_t i
 	idfr[offset] = 0;
 
 	return 0;
+}
+
+size_t file_line_match(char const *text, size_t offset, char needle, bool backwards){
+	for(size_t i=offset; text[i]!='\n'; i+=(backwards ? -1 : 1)){
+		if(text[i] == needle)
+			return i;
+	}
+
+	return offset;
 }
 
 char const *file_stem(char const *path){

@@ -1,0 +1,13 @@
+/**
+ * Copyright (C) 2026 Jan Nowotsch
+ * Author Jan Nowotsch	<jan.nowotsch@gmail.com>
+ *
+ * Released under the terms of the GNU GPL v2.0
+ */
+
+
+
+typedef{
+	addr ptr;
+	int32 arr[2];
+} simple_t;

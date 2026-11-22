@@ -7,4 +7,4 @@
 
 
 
-obj-y := parser.o
+obj-y := parser.o utils/ dtsls/parser/

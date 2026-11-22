@@ -16,5 +16,7 @@ test-y := \
 	vector.o \
 	dtsls/
 
+test-cppflags := -DTEST_SRC_TREE=\"$(shell realpath $(loc_src_tree))\"
+
 
 test: $(loc_build_tree)/test

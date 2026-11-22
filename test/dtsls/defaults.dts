@@ -1,0 +1,13 @@
+/**
+ * Copyright (C) 2026 Jan Nowotsch
+ * Author Jan Nowotsch	<jan.nowotsch@gmail.com>
+ *
+ * Released under the terms of the GNU GPL v2.0
+ */
+
+
+
+typedef{
+	int32 i = 1;
+	string s = "default";
+} defaults_t;

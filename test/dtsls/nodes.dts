@@ -1,0 +1,15 @@
+/**
+ * Copyright (C) 2026 Jan Nowotsch
+ * Author Jan Nowotsch	<jan.nowotsch@gmail.com>
+ *
+ * Released under the terms of the GNU GPL v2.0
+ */
+
+
+
+#include <simple.dts>
+#include "defaults.dts"
+
+
+a = simple_t(ptr=0x1, arr=[1, 2]);
+b = defaults_t();
