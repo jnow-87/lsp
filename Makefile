@@ -18,7 +18,7 @@ config := .config
 config_tree := scripts/config
 use_config_sys := y
 config_ftype := Pconfig
-use_coverage_sys = n
+use_coverage_sys = y
 tool_deps :=
 
 # include config
@@ -46,7 +46,7 @@ cflags := \
 	$(CONFIG_CFLAGS) \
 	$(warnflags) \
 	-std=c2x \
-	-flto=auto \
+	-fno-lto \
 	-O2
 
 # some library functions are reported as undefined when
@@ -69,8 +69,12 @@ ldlibs := \
 	$(LDLIOBSFLAGS) \
 	$(CONFIG_LDLIBS)
 
-hostcflags := \
-	-flto=auto
+# coverage flags
+ifeq ($(CONFIG_CODE_COVERAGE),y)
+  cflags += -fprofile-arcs -ftest-coverage --coverage
+  cxxflags += -fprofile-arcs -ftest-coverage --coverage
+  ldlibs += -lgcov
+endif
 
 
 ####
