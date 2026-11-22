@@ -13,4 +13,5 @@ obj-y := \
 	log.o \
 	map.o \
 	math.o \
-	string.o
+	string.o \
+	vector.o

@@ -13,6 +13,7 @@ test-y := \
 	main.o \
 	map.o \
 	math.o \
+	vector.o \
 	dtsls/
 
 
