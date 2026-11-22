@@ -219,8 +219,7 @@ static char const *file_resolve(char const *name, size_t name_len, file_t *paren
 		 _name[name_len + 1];
 
 
-	strncpy(_name, name, name_len);
-	_name[name_len] = 0;
+	strcpy(_name, name);
 
 	/* open file */
 	if(name[0] != '/'){
