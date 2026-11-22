@@ -41,7 +41,7 @@ static void sym_free(symbol_t *sym);
 
 /* global functions */
 int symtab_update(char const *file_name, char const *text){
-	if(symtab_file_stage(file_name, NULL, text, false) != 0)
+	if(symtab_file_stage(file_name, NULL, text) != 0)
 		return -1;
 
 	while(staged_files){
@@ -66,7 +66,7 @@ list_t const *symtab_files(){
 	return files;
 }
 
-int symtab_file_stage(char const *name, file_t *parent, char const *text, bool resolve_relative){
+int symtab_file_stage(char const *name, file_t *parent, char const *text){
 	size_t name_len = strlen(name);
 	char const *uri;
 	file_t *file;
@@ -76,7 +76,7 @@ int symtab_file_stage(char const *name, file_t *parent, char const *text, bool r
 	if(name_len <= 4 || strncmp(name + name_len - 4, ".dts", 4) != 0)
 		return VERBOSE("ignore non-dts file %.*s", (int)name_len, name);
 
-	uri = file_resolve(name, name_len, (resolve_relative ? parent : NULL));
+	uri = file_resolve(name, name_len, parent);
 
 	if(uri == NULL)
 		return dtsls_parser_error("resolving file failed");
@@ -211,11 +211,11 @@ static void file_free(file_t *file){
 }
 
 static char const *file_resolve(char const *name, size_t name_len, file_t *parent){
-	int fd = -1;
 	static char real[PATH_MAX + 8] = "file://";
 	static char path[PATH_MAX + 1];
+	int fd = -1;
 	char const *dir = NULL;
-	char ppath[(parent ? strlen(parent->path) : 0) + 1],
+	char ppath[((parent != NULL) ? strlen(parent->path) : 0) + 1],
 		 _name[name_len + 1];
 
 
@@ -223,21 +223,17 @@ static char const *file_resolve(char const *name, size_t name_len, file_t *paren
 
 	/* open file */
 	if(name[0] != '/'){
-		if(parent == NULL){
-			// search file in include directories
-			for(size_t i=0; i<config.nincludes; i++){
-				dir = config.include_dirs[i].path;
-				fd = openat(config.include_dirs[i].fd, _name, O_RDONLY);
-
-				if(fd >= 0)
-					break;
-			}
-		}
-		else{
-			// open file relative to parent
+		// open file relative to parent
+		if(parent != NULL){
 			dir = ppath;
 			strcpy(ppath, parent->path);
 			fd = openat(open(dirname(ppath), O_RDONLY), _name, O_RDONLY);
+		}
+
+		// search file in include directories
+		for(size_t i=0; fd<0 && i<config.nincludes; i++){
+			dir = config.include_dirs[i].path;
+			fd = openat(config.include_dirs[i].fd, _name, O_RDONLY);
 		}
 	}
 	else{

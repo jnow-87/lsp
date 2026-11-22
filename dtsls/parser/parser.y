@@ -87,8 +87,8 @@ start : error											{ cleanup(); YYABORT; }
 	  ;
 
 symbol-lst : %empty										{ }
-		   | symbol-lst T_INCLUDE '<' T_HEADER '>'		{ symtab_file_stage($4, file, NULL, false); }
-		   | symbol-lst T_INCLUDE '"' T_HEADER '"'		{ symtab_file_stage($4, file, NULL, true); }
+		   | symbol-lst T_INCLUDE '<' T_HEADER '>'		{ symtab_file_stage($4, file, NULL); }
+		   | symbol-lst T_INCLUDE '"' T_HEADER '"'		{ symtab_file_stage($4, file, NULL); }
 		   | symbol-lst T_DEFINE T_IDFR					{ /* ignore */ }
 		   | symbol-lst T_DEFINE T_IDFR T_VALUE			{ /* ignore */ }
 		   | symbol-lst T_DEFINE T_IDFR	T_IDFR			{ /* ignore */ }
