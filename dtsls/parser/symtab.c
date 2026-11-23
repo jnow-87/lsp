@@ -31,7 +31,7 @@ static list_t *staged_files = NULL;
 
 
 /* local/static prototypes */
-static file_t *file_realloc(file_t *file, char const *uri, size_t uri_len, char const *text, size_t text_len, file_t *parent);
+static file_t *file_realloc(file_t *file, char const *uri, char const *text, file_t *parent);
 static void file_reset(file_t *file);
 static void file_free(file_t *file);
 static char const *file_resolve(char const *name, size_t name_len, file_t *parent);
@@ -41,14 +41,14 @@ static void sym_free(symbol_t *sym);
 
 /* global functions */
 int symtab_update(char const *file_name, char const *text){
-	if(symtab_file_stage(file_name, NULL, text, false) != 0)
+	if(symtab_file_stage(file_name, NULL, text) != 0)
 		return -1;
 
 	while(staged_files){
 		VERBOSE("parse file %s", ((file_t*)staged_files->payload)->path);
 
 		dtslsparse(staged_files->payload);
-		list_rm(&staged_files, staged_files);
+		list_rm(&staged_files, staged_files->payload);
 	}
 
 	return 0;
@@ -66,9 +66,8 @@ list_t const *symtab_files(){
 	return files;
 }
 
-int symtab_file_stage(char const *name, file_t *parent, char const *text, bool resolve_relative){
-	size_t name_len = strlen(name),
-		   text_len = (text != NULL) ? strlen(text) : 0;
+int symtab_file_stage(char const *name, file_t *parent, char const *text){
+	size_t name_len = strlen(name);
 	char const *uri;
 	file_t *file;
 
@@ -77,7 +76,7 @@ int symtab_file_stage(char const *name, file_t *parent, char const *text, bool r
 	if(name_len <= 4 || strncmp(name + name_len - 4, ".dts", 4) != 0)
 		return VERBOSE("ignore non-dts file %.*s", (int)name_len, name);
 
-	uri = file_resolve(name, name_len, (resolve_relative ? parent : NULL));
+	uri = file_resolve(name, name_len, parent);
 
 	if(uri == NULL)
 		return dtsls_parser_error("resolving file failed");
@@ -85,10 +84,10 @@ int symtab_file_stage(char const *name, file_t *parent, char const *text, bool r
 	file = symtab_file_lookup(uri);
 
 	// do not stage files that haven't been modified
-	if(file != NULL && (text == NULL || (file->text_len == text_len && strncmp(file->text, text, text_len) == 0)))
+	if(file != NULL && (text == NULL || (strcmp(file->text, text) == 0)))
 		return (parent != NULL) ? list_add(&parent->header, file) : 0;
 
-	file = file_realloc(file, uri, strlen(uri), text, text_len, parent);
+	file = file_realloc(file, uri, text, parent);
 
 	if(file == NULL)
 		return ERROR("staging file \"%s\"", uri);
@@ -123,8 +122,8 @@ int symtab_symbol_add(file_t *file, size_t line, size_t column, char const *name
 	if(sym == 0x0)
 		goto err_0;
 
-	sym->name = stralloc(name, strlen(name));
-	sym->signature = stralloc(signature, strlen(signature));
+	sym->name = stralloc(name);
+	sym->signature = stralloc(signature);
 
 	if(sym->name == NULL || sym->signature == NULL)
 		goto err_1;
@@ -151,7 +150,7 @@ err_0:
 
 
 /* local functions */
-static file_t *file_realloc(file_t *file, char const *uri, size_t uri_len, char const *text, size_t text_len, file_t *parent){
+static file_t *file_realloc(file_t *file, char const *uri, char const *text, file_t *parent){
 	if(file == NULL)
 		file = calloc(1, sizeof(file_t));
 
@@ -162,19 +161,13 @@ static file_t *file_realloc(file_t *file, char const *uri, size_t uri_len, char 
 
 	// only allocate uri when not reusing the file object
 	if(file->uri == NULL)
-		file->uri = stralloc(uri, uri_len);
+		file->uri = stralloc(uri);
 
 	if(file->uri == NULL)
 		goto err_1;
 
 	file->path = file->uri + 7;
-
-	if(text != NULL){
-		file->text = stralloc(text, text_len);
-		file->text_len = text_len;
-	}
-	else
-		file->text = file_read(file->path, &file->text_len);
+	file->text = (text != NULL) ? stralloc(text) : file_read(file->path);
 
 	if(file->text == NULL)
 		goto err_1;
@@ -201,7 +194,7 @@ static void file_reset(file_t *file){
 	symbol_t *sym;
 
 
-	list_rm(&files, list_find(files, file));
+	list_rm(&files, file);
 
 	list_for_each(file->symbols, sym)
 		sym_free(sym);
@@ -218,34 +211,29 @@ static void file_free(file_t *file){
 }
 
 static char const *file_resolve(char const *name, size_t name_len, file_t *parent){
-	int fd = -1;
 	static char real[PATH_MAX + 8] = "file://";
 	static char path[PATH_MAX + 1];
+	int fd = -1;
 	char const *dir = NULL;
-	char ppath[(parent ? strlen(parent->path) : 0) + 1],
+	char ppath[((parent != NULL) ? strlen(parent->path) : 0) + 1],
 		 _name[name_len + 1];
 
 
-	strncpy(_name, name, name_len);
-	_name[name_len] = 0;
+	strcpy(_name, name);
 
 	/* open file */
 	if(name[0] != '/'){
-		if(parent == NULL){
-			// search file in include directories
-			for(size_t i=0; i<config.nincludes; i++){
-				dir = config.include_dirs[i].path;
-				fd = openat(config.include_dirs[i].fd, _name, O_RDONLY);
-
-				if(fd >= 0)
-					break;
-			}
-		}
-		else{
-			// open file relative to parent
+		// open file relative to parent
+		if(parent != NULL){
 			dir = ppath;
 			strcpy(ppath, parent->path);
 			fd = openat(open(dirname(ppath), O_RDONLY), _name, O_RDONLY);
+		}
+
+		// search file in include directories
+		for(size_t i=0; fd<0 && i<config.nincludes; i++){
+			dir = config.include_dirs[i].path;
+			fd = openat(config.include_dirs[i].fd, _name, O_RDONLY);
 		}
 	}
 	else{
@@ -272,7 +260,7 @@ static char const *file_resolve(char const *name, size_t name_len, file_t *paren
 }
 
 static void sym_free(symbol_t *sym){
-	list_rm(&symbols, list_find(symbols, sym));
+	list_rm(&symbols, sym);
 
 	free((void*)sym->name);
 	free((void*)sym->signature);

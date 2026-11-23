@@ -8,7 +8,7 @@
 
 
 obj-y := \
+	file.o \
 	list.o \
 	log.o \
-	file.o \
 	string.o

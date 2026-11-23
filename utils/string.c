@@ -13,17 +13,15 @@
 
 
 /* global functions */
-char *stralloc(char const *s, size_t n){
+char *stralloc(char const *s){
+	size_t n = strlen(s);
 	char *x;
 
 
 	x = malloc(n + 1);
 
-	if(x == NULL)
-		return NULL;
-
-	memcpy(x, s, n);
-	x[n] = 0;
+	if(x != NULL)
+		strcpy(x, s);
 
 	return x;
 }

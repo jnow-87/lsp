@@ -49,7 +49,7 @@ int config_init(){
 
 	/* parse config file */
 	// read file
-	text = file_read(CONFIG_CONFIG_FILE, NULL);
+	text = file_read(CONFIG_CONFIG_FILE);
 
 	if(text == NULL){
 		// having no config file is fine
@@ -91,7 +91,7 @@ int config_init(){
 		if(dir.path != NULL)
 			dir.fd = open(dir.path, O_RDONLY);
 
-		if(dir.path != NULL || dir.fd >= 0){
+		if(dir.path != NULL && dir.fd >= 0){
 			config.include_dirs[config.nincludes] = dir;
 			config.nincludes++;
 		}
