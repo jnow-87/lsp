@@ -12,7 +12,7 @@
 
 
 #include <stddef.h>
-#include <utils/list.h>
+#include <utils/vector.h>
 
 
 /* macros */
@@ -29,15 +29,10 @@
 
 /* types */
 typedef struct{
-	void *key,
-		 *value;
-} map_entry_t;
-
-typedef struct{
 	size_t capacity,
 		   size;
 
-	list_t **table;
+	vector_t **table;
 
 	size_t (*hash)(void *key);
 	int (*kmatch)(void *key0, void *key1);

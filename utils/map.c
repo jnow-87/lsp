@@ -7,9 +7,10 @@
 
 
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
-#include <utils/list.h>
+#include <utils/vector.h>
 #include <utils/map.h>
 #include <utils/math.h>
 
@@ -19,32 +20,28 @@
 #define HASH(map, key)			((map)->hash(key) % (map)->capacity)
 
 
+/* types */
+typedef struct{
+	void *key,
+		 *value;
+} map_entry_t;
+
+
 /* local/static prototypes */
 static int add(map_t *map, map_entry_t *e);
 static int rehash(map_t *map);
 
+static void cleanup(map_t *map, bool free_payload);
 
 /* global functions */
 void map_reset(map_t *map){
-	map_entry_t *e;
-
-
-	for(size_t i=0; i<map->capacity; i++){
-		list_for_each(map->table[i], e){
-			map->kvfree(e->key, e->value);
-			free(e);
-		}
-
-		list_free(&map->table[i]);
-	}
-
-	free(map->table);
+	cleanup(map, true);
 	*map = MAP_INITIALISER(map->hash, map->kmatch, map->kvalloc, map->kvfree);
 }
 
 void *map_add(map_t *map, void *key, void *value){
 	void *v;
-	map_entry_t *e;
+	map_entry_t e;
 
 
 	if(OVERLOADED(map->size + 1, map->capacity)){
@@ -57,28 +54,20 @@ void *map_add(map_t *map, void *key, void *value){
 	if(v != NULL)
 		return v;
 
-	e = malloc(sizeof(map_entry_t));
+	e.key = key;
+	e.value = value;
 
-	if(e == NULL)
+	if(map->kvalloc(&e.key, &e.value) != 0)
 		goto err_0;
 
-	e->key = key;
-	e->value = value;
-
-	if(map->kvalloc(&e->key, &e->value) != 0)
+	if(add(map, &e) != 0)
 		goto err_1;
 
-	if(add(map, e) != 0)
-		goto err_2;
+	return e.value;
 
-	return e->value;
-
-
-err_2:
-	map->kvfree(e->key, e->value);
 
 err_1:
-	free(e);
+	map->kvfree(e.key, e.value);
 
 err_0:
 	return NULL;
@@ -89,7 +78,10 @@ void *map_lookup(map_t *map, void *key){
 	map_entry_t *e;
 
 
-	list_for_each(map->table[i], e){
+	if(map->table[i] == NULL)
+		return NULL;
+
+	vector_for_each(map->table[i], e){
 		if(map->kmatch(key, e->key) == 0)
 			return e->value;
 	}
@@ -103,7 +95,16 @@ static int add(map_t *map, map_entry_t *e){
 	size_t i = HASH(map, e->key);
 
 
-	if(list_add(&map->table[i], e) != 0)
+	if(map->table[i] == NULL){
+		map->table[i] = malloc(sizeof(vector_t));
+
+		if(map->table[i] == NULL)
+			return -1;
+
+		*(map->table[i]) = VECTOR_INITIALISER(sizeof(map_entry_t));
+	}
+
+	if(vector_add(map->table[i], e) != 0)
 		return -1;
 
 	map->size++;
@@ -119,7 +120,7 @@ static int rehash(map_t *map){
 	while(OVERLOADED(map->size + 1, map->capacity))
 		map->capacity = prime_next(MAX(map->capacity, (size_t)7));
 
-	map->table = calloc(map->capacity, sizeof(list_t*));
+	map->table = calloc(map->capacity, sizeof(vector_t*));
 
 	if(map->table == NULL)
 		goto err_0;
@@ -127,29 +128,45 @@ static int rehash(map_t *map){
 	map->size = 0;
 
 	for(size_t i=0; i<old.capacity; i++){
-		list_for_each(old.table[i], e){
+		if(old.table[i] == NULL)
+			continue;
+
+		vector_for_each(old.table[i], e){
 			if(add(map, e) != 0)
 				goto err_1;
 		}
 	}
 
-	for(size_t i=0; i<old.capacity; i++)
-		list_free(&old.table[i]);
-
-	free(old.table);
+	cleanup(&old, false);
 
 	return 0;
 
 
 err_1:
-	for(size_t i=0; i<map->capacity; i++)
-		list_free(&map->table[i]);
-
-	free(map->table);
+	cleanup(map, false);
 
 err_0:
 	map->capacity = old.capacity;
 	map->table = old.table;
 
 	return -1;
+}
+
+static void cleanup(map_t *map, bool free_payload){
+	map_entry_t *e;
+
+
+	for(size_t i=0; i<map->capacity; i++){
+		if(map->table[i] != NULL){
+			if(free_payload){
+				vector_for_each(map->table[i], e)
+					map->kvfree(e->key, e->value);
+			}
+
+			vector_reset(map->table[i]);
+			free(map->table[i]);
+		}
+	}
+
+	free(map->table);
 }
