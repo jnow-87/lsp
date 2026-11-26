@@ -11,6 +11,7 @@
 #include <dtsls/lsp.h>
 #include <dtsls/symtab.h>
 #include <utils/log.h>
+#include <utils/string.h>
 #include <lsp.h>
 
 
@@ -31,6 +32,7 @@ int main(){
 	log_close();
 	config_free();
 	symtab_free();
+	str_cache_reset();
 
 	return 0;
 }

@@ -30,7 +30,7 @@ static void send_response(void *result, int id);
 
 
 /* static variables */
-static lsp_ops_t lsp_ops = { 0x0 };
+static lsp_ops_t lsp_ops = {};
 
 
 /* global functions */

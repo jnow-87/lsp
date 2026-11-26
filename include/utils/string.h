@@ -16,7 +16,11 @@
 
 /* prototypes */
 char *stralloc(char const *s);
+char *strcache(char const *s);
+
 int strmatch(char const *s, FILE *fp);
+
+void str_cache_reset();
 
 
 #endif // STRUTILS_H

@@ -15,6 +15,10 @@ choice
 		bool "debug"
 endchoice
 
+config CODE_COVERAGE
+	bool "code coverage support"
+	default n
+
 config BUILD_TREE
 	string "build tree"
 	default "build/$(CONFIG_BUILD_TYPE)"

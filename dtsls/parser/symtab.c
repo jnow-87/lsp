@@ -6,6 +6,7 @@
  */
 
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
@@ -21,13 +22,16 @@
 #include <utils/list.h>
 #include <utils/log.h>
 #include <utils/string.h>
+#include <utils/vector.h>
+
+
+/* macros */
+#define offsetof(type, member)		((size_t)(&(((type*)(0))->member)))
 
 
 /* static variables */
 static list_t *files = NULL,
-			  *symbols = NULL;
-
-static list_t *staged_files = NULL;
+			  *staged_files = NULL;
 
 
 /* local/static prototypes */
@@ -36,7 +40,16 @@ static void file_reset(file_t *file);
 static void file_free(file_t *file);
 static char const *file_resolve(char const *name, size_t name_len, file_t *parent);
 
-static void sym_free(symbol_t *sym);
+static void type_free(type_t *type);
+static void node_free(node_t *node);
+
+static void *search(file_t *file, list_t *list, char const *name, size_t offset, void *(*cb)(file_t *, char const *));
+static void *search_type(file_t *file, char const *name);
+static void *search_node(file_t *file, char const *name);
+
+static char const *fmt_signature(vector_t *attrs, bool no_defaults);
+static size_t sig_count(vector_t *attrs, bool no_defaults);
+static char const *sig_fmt(vector_t *attr, size_t sig_len, bool no_defaults);
 
 
 /* global functions */
@@ -47,7 +60,7 @@ int symtab_update(char const *file_name, char const *text){
 	while(staged_files){
 		VERBOSE("parse file %s", ((file_t*)staged_files->payload)->path);
 
-		dtslsparse(staged_files->payload);
+		devtreeparse(staged_files->payload);
 		list_rm(&staged_files, staged_files->payload);
 	}
 
@@ -60,10 +73,6 @@ void symtab_free(){
 
 	list_for_each(files, file)
 		file_free(file);
-}
-
-list_t const *symtab_files(){
-	return files;
 }
 
 int symtab_file_stage(char const *name, file_t *parent, char const *text){
@@ -79,7 +88,7 @@ int symtab_file_stage(char const *name, file_t *parent, char const *text){
 	uri = file_resolve(name, name_len, parent);
 
 	if(uri == NULL)
-		return dtsls_parser_error("resolving file failed");
+		return devtree_parser_error("resolving file \"%s\" failed", name);
 
 	file = symtab_file_lookup(uri);
 
@@ -109,43 +118,107 @@ file_t *symtab_file_lookup(char const *uri){
 	return NULL;
 }
 
-list_t const *symtab_symbols(){
-	return symbols;
-}
-
-int symtab_symbol_add(file_t *file, size_t line, size_t column, char const *name, char const *signature){
-	symbol_t *sym;
+int symtab_type_add(char const *name, vector_t *attrs, file_t *file, size_t line, size_t column){
+	type_t *type;
 
 
-	sym = malloc(sizeof(symbol_t));
+	type = malloc(sizeof(type_t));
 
-	if(sym == 0x0)
+	if(type == NULL)
 		goto err_0;
 
-	sym->name = stralloc(name);
-	sym->signature = stralloc(signature);
+	type->name = name;
+	type->attrs = *attrs;
+	type->file = file;
+	type->line = line;
+	type->column = column;
+	type->signature = fmt_signature(attrs, false);
+	type->signature_no_defaults = fmt_signature(attrs, true);
 
-	if(sym->name == NULL || sym->signature == NULL)
+	if(type->signature == NULL || type->signature_no_defaults == NULL)
 		goto err_1;
 
-	if(list_add(&file->symbols, sym) != 0)
+	if(list_add(&file->types, type) != 0)
 		goto err_1;
 
-	if(list_add(&symbols, sym) != 0)
-		goto err_1;
-
-	sym->file = file;
-	sym->line = line;
-	sym->column = column;
+	VERBOSE(
+		"type: name=%s, line=%zu, column=%zu\n"
+		"  signature: %s\n"
+		"  signature-no-defaults: %s"
+		, type->name, type->line, type->column
+		, type->signature
+		, type->signature_no_defaults
+	);
 
 	return 0;
 
 
 err_1:
-	sym_free(sym);
+	type_free(type);
 
 err_0:
-	return dtsls_parser_error("symbol allocation failed");
+	return devtree_parser_error("type allocation failed");
+}
+
+int symtab_type_attr_add(vector_t *attrs, char const *name, char const *type, char const *value){
+	type_attr_t attr;
+
+
+	attr.name = name;
+	attr.type = type;
+	attr.value = value;
+
+	if(vector_add(attrs, &attr) != 0)
+		goto err;
+
+	VERBOSE("attr: name=%s, type=%s", name, type);
+
+	return 0;
+
+
+err:
+	return devtree_parser_error("attribute allocation failed");
+}
+
+int symtab_node_add(char const *name, char const *type, file_t *file, size_t line, size_t column){
+	node_t *node;
+
+
+	node = malloc(sizeof(node_t));
+
+	if(node == NULL)
+		goto err_0;
+
+	node->name = name;
+	node->type = type;
+	node->file = file;
+	node->column = column;
+	node->line = line;
+
+	if(node->name == NULL || node->type == NULL)
+		goto err_1;
+
+	if(list_add(&file->nodes, node) != 0)
+		goto err_1;
+
+	VERBOSE("node: name=%s, type=%s, line=%zu, column=%zu", node->name, node->type, node->line, node->column);
+
+	return 0;
+
+
+err_1:
+	node_free(node);
+
+err_0:
+	return devtree_parser_error("node allocation failed");
+}
+
+type_t *symtab_type(file_t *file, char const *name){
+	return search_type(file, name);
+}
+
+node_t *symtab_node(file_t *file, char const *name){
+	return search_node(file, name);
 }
 
 
@@ -161,7 +234,7 @@ static file_t *file_realloc(file_t *file, char const *uri, char const *text, fil
 
 	// only allocate uri when not reusing the file object
 	if(file->uri == NULL)
-		file->uri = stralloc(uri);
+		file->uri = strcache(uri);
 
 	if(file->uri == NULL)
 		goto err_1;
@@ -191,22 +264,27 @@ err_0:
 }
 
 static void file_reset(file_t *file){
-	symbol_t *sym;
+	type_t *type;
+	node_t *node;
 
 
 	list_rm(&files, file);
 
-	list_for_each(file->symbols, sym)
-		sym_free(sym);
+	list_for_each(file->types, type)
+		type_free(type);
+
+	list_for_each(file->nodes, node)
+		node_free(node);
 
 	list_free(&file->header);
-	list_free(&file->symbols);
+	list_free(&file->types);
+	list_free(&file->nodes);
+
 	free((void*)file->text);
 }
 
 static void file_free(file_t *file){
 	file_reset(file);
-	free((void*)file->uri);
 	free(file);
 }
 
@@ -259,10 +337,88 @@ static char const *file_resolve(char const *name, size_t name_len, file_t *paren
 	return real;
 }
 
-static void sym_free(symbol_t *sym){
-	list_rm(&symbols, sym);
+static void type_free(type_t *type){
+	list_rm(&type->file->types, type);
 
-	free((void*)sym->name);
-	free((void*)sym->signature);
-	free(sym);
+	vector_reset(&type->attrs);
+	free(type);
+}
+
+static void node_free(node_t *node){
+	list_rm(&node->file->nodes, node);
+
+	free(node);
+}
+
+static void *search(file_t *file, list_t *list, char const *name, size_t offset, void *(*cb)(file_t *, char const *)){
+	void *obj;
+	file_t *hdr;
+
+
+	list_for_each(list, obj){
+		if(strcmp(*((char**)obj) + offset, name) == 0)
+			return obj;
+	}
+
+	list_for_each(file->header, hdr){
+		obj = cb(hdr, name);
+
+		if(obj != NULL)
+			return obj;
+	}
+
+	return NULL;
+}
+
+static void *search_type(file_t *file, char const *name){
+	return search(file, file->types, name, offsetof(type_t, name), search_type);
+}
+
+static void *search_node(file_t *file, char const *name){
+	return search(file, file->nodes, name, offsetof(node_t, name), search_node);
+}
+
+static char const *fmt_signature(vector_t *attrs, bool no_defaults){
+	return sig_fmt(attrs, sig_count(attrs, no_defaults), no_defaults);
+}
+
+static size_t sig_count(vector_t *attrs, bool no_defaults){
+	size_t len = 2;
+	type_attr_t *attr;
+
+
+	vector_for_each(attrs, attr){
+		if(strcmp(attr->name, "compatible") == 0 || (no_defaults && attr->value != NULL))
+			continue;
+
+		len += strlen(attr->name);
+		len += 1 /* '=' */ + 2;	/* ", " */
+		len += (attr->value == NULL) ? strlen(attr->type) + 2 /* "<>" */ : strlen(attr->value);
+	}
+
+	return len;
+}
+
+static char const *sig_fmt(vector_t *attrs, size_t sig_len, bool no_defaults){
+	char sig[sig_len + 1];
+	size_t pos;
+	type_attr_t *attr;
+
+
+	sig[0] = '(';
+	pos = 1;
+
+	vector_for_each(attrs, attr){
+		if(strcmp(attr->name, "compatible") == 0 || (no_defaults && attr->value != NULL))
+			continue;
+
+		if(attr->value != NULL)	pos += sprintf(sig + pos, "%s=%s", attr->name, attr->value);
+		else					pos += sprintf(sig + pos, "%s=<%s>", attr->name, attr->type);
+
+		pos += sprintf(sig + pos, ", ");
+	}
+
+	strcpy(sig + pos - 2, ")");
+
+	return strcache(sig);
 }
