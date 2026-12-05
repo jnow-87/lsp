@@ -10,8 +10,9 @@
 #include <string.h>
 #include <dtsls/symtab.h>
 #include <utils/file.h>
-#include <utils/list.h>
 #include <utils/log.h>
+#include <utils/map.h>
+#include <utils/vector.h>
 #include <lsp.h>
 
 
@@ -97,14 +98,14 @@ static void *symbols(char const *uri){
 
 	items = lsp_list_init();
 
-	list_for_each(file->types, type){
+	map_for_each(&file->types, type){
 		fmt_symbol(items, type->name, type->signature_no_defaults, LSP_SYM_KIND_FUNCTION, type->line, type->column);
 
 		if(type->signature_no_defaults != type->signature)
 			fmt_symbol(items, type->name, type->signature, LSP_SYM_KIND_FUNCTION, type->line, type->column);
 	}
 
-	list_for_each(file->nodes, node)
+	map_for_each(&file->nodes, node)
 		fmt_symbol(items, node->name, node->type, LSP_SYM_KIND_VARIABLE, node->line, node->column);
 
 	return items;
@@ -130,7 +131,7 @@ static void *completion(char const *uri, size_t line, size_t column){
 
 static void *complete_symbols(file_t *file, size_t file_idx, lsp_list_t *items){
 	char name[64];
-	file_t *hdr;
+	file_t **hdr;
 
 
 	if(file_locate_identifier(file->text, file_idx, name, sizeof(name), true) != 0)
@@ -138,8 +139,8 @@ static void *complete_symbols(file_t *file, size_t file_idx, lsp_list_t *items){
 
 	match_symbol(items, name, file);
 
-	list_for_each(file->header, hdr)
-		match_symbol(items, name, hdr);
+	vector_for_each(&file->header, hdr)
+		match_symbol(items, name, *hdr);
 
 	return items;
 }
@@ -176,7 +177,7 @@ static void match_symbol(lsp_list_t *items, char const *name, file_t *file){
 	node_t *node;
 
 
-	list_for_each(file->types, type){
+	map_for_each(&file->types, type){
 		if(strncmp(type->name, name, name_len) == 0){
 			fmt_completion(items, type->signature_no_defaults, type->name, LSP_COMPL_KIND_FUNCTION);
 
@@ -185,7 +186,7 @@ static void match_symbol(lsp_list_t *items, char const *name, file_t *file){
 		}
 	}
 
-	list_for_each(file->nodes, node){
+	map_for_each(&file->nodes, node){
 		if(strncmp(node->name, name, name_len) == 0)
 			fmt_completion(items, node->type, node->name, LSP_COMPL_KIND_VARIABLE);
 	}

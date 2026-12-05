@@ -12,7 +12,7 @@
 
 
 #include <stdbool.h>
-#include <utils/list.h>
+#include <utils/map.h>
 #include <utils/vector.h>
 
 
@@ -22,9 +22,9 @@ typedef struct file_t{
 			   *path,
 			   *text;
 
-	list_t *header,
-		   *types,
-		   *nodes;
+	vector_t header;
+	map_t types,
+		  nodes;
 } file_t;
 
 typedef struct{

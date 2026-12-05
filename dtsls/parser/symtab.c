@@ -19,60 +19,58 @@
 #include <dtsls/parser/parser.tab.h>
 #include <dtsls/symtab.h>
 #include <utils/file.h>
-#include <utils/list.h>
 #include <utils/log.h>
+#include <utils/map.h>
 #include <utils/string.h>
 #include <utils/vector.h>
 
 
-/* macros */
-#define offsetof(type, member)		((size_t)(&(((type*)(0))->member)))
-
-
-/* static variables */
-static list_t *files = NULL,
-			  *staged_files = NULL;
-
-
 /* local/static prototypes */
-static file_t *file_realloc(file_t *file, char const *uri, char const *text, file_t *parent);
-static void file_reset(file_t *file);
-static void file_free(file_t *file);
+static int file_reset(file_t *file, char const *text);
 static char const *file_resolve(char const *name, size_t name_len, file_t *parent);
 
-static void type_free(type_t *type);
-static void node_free(node_t *node);
-
-static void *search(file_t *file, list_t *list, char const *name, size_t offset, void *(*cb)(file_t *, char const *));
-static void *search_type(file_t *file, char const *name);
-static void *search_node(file_t *file, char const *name);
+static void *search(file_t *file, size_t map_offset, char const *name);
 
 static char const *fmt_signature(vector_t *attrs, bool no_defaults);
 static size_t sig_count(vector_t *attrs, bool no_defaults);
 static char const *sig_fmt(vector_t *attr, size_t sig_len, bool no_defaults);
 
+static int file_kvalloc(void const **key, void **val);
+static void file_kvfree(void *key, void *val);
+
+static int type_kvalloc(void const **key, void **val);
+static void type_kvfree(void *key, void *val);
+
+static int node_kvalloc(void const **key, void **val);
+static void node_kvfree(void *key, void *val);
+
+
+/* static variables */
+static map_t files = MAP_INITIALISER(map_hash_str, map_kmatch_str, file_kvalloc, file_kvfree);
+static vector_t staged_files = VECTOR_INITIALISER(sizeof(file_t*));
+
 
 /* global functions */
 int symtab_update(char const *file_name, char const *text){
+	file_t **file;
+
+
 	if(symtab_file_stage(file_name, NULL, text) != 0)
 		return -1;
 
-	while(staged_files){
-		VERBOSE("parse file %s", ((file_t*)staged_files->payload)->path);
-
-		devtreeparse(staged_files->payload);
-		list_rm(&staged_files, staged_files->payload);
+	vector_for_each(&staged_files, file){
+		VERBOSE("parse file %s", (*file)->path);
+		devtreeparse(*file);
 	}
+
+	vector_clear(&staged_files);
 
 	return 0;
 }
 
 void symtab_free(){
-	file_t *file;
-
-
-	list_for_each(files, file)
-		file_free(file);
+	vector_reset(&staged_files);
+	map_reset(&files);
 }
 
 int symtab_file_stage(char const *name, file_t *parent, char const *text){
@@ -88,75 +86,70 @@ int symtab_file_stage(char const *name, file_t *parent, char const *text){
 	uri = file_resolve(name, name_len, parent);
 
 	if(uri == NULL)
-		return devtree_parser_error("resolving file \"%s\" failed", name);
+		return ERROR("resolving file \"%s\"", name);
 
 	file = symtab_file_lookup(uri);
 
-	// do not stage files that haven't been modified
-	if(file != NULL && (text == NULL || (strcmp(file->text, text) == 0)))
-		return (parent != NULL) ? list_add(&parent->header, file) : 0;
-
-	file = file_realloc(file, uri, text, parent);
+	if(file == NULL)
+		file = map_add(&files, uri, &((file_t){ .uri = uri }));
 
 	if(file == NULL)
-		return ERROR("staging file \"%s\"", uri);
+		goto err;
+
+	if(parent != NULL && vector_add(&parent->header, &file) != 0)
+		goto  err;
+
+	// do not stage files that haven't been modified
+	if(file->text != NULL && (text == NULL || (strcmp(file->text, text) == 0)))
+		return 0;
+
+	if(file_reset(file, text) != 0 || vector_add(&staged_files, &file) != 0)
+		goto err;
 
 	VERBOSE("stage file %s", uri);
 
-	return list_add(&staged_files, file);
+	return 0;
+
+
+err:
+	return ERROR("staging file \"%s\"", uri);
 }
 
 file_t *symtab_file_lookup(char const *uri){
-	file_t *file;
-
-
-	list_for_each(files, file){
-		if(strcmp(file->uri, uri) == 0)
-			return file;
-	}
-
-	return NULL;
+	return map_lookup(&files, uri);
 }
 
 int symtab_type_add(char const *name, vector_t *attrs, file_t *file, size_t line, size_t column){
-	type_t *type;
+	type_t type;
 
 
-	type = malloc(sizeof(type_t));
+	type.name = name;
+	type.attrs = *attrs;
+	type.file = file;
+	type.line = line;
+	type.column = column;
+	type.signature = fmt_signature(attrs, false);
+	type.signature_no_defaults = fmt_signature(attrs, true);
 
-	if(type == NULL)
-		goto err_0;
+	if(type.signature == NULL || type.signature_no_defaults == NULL)
+		goto err;
 
-	type->name = name;
-	type->attrs = *attrs;
-	type->file = file;
-	type->line = line;
-	type->column = column;
-	type->signature = fmt_signature(attrs, false);
-	type->signature_no_defaults = fmt_signature(attrs, true);
-
-	if(type->signature == NULL || type->signature_no_defaults == NULL)
-		goto err_1;
-
-	if(list_add(&file->types, type) != 0)
-		goto err_1;
+	if(map_add(&file->types, name, &type) == NULL)
+		goto err;
 
 	VERBOSE(
 		"type: name=%s, line=%zu, column=%zu\n"
 		"  signature: %s\n"
 		"  signature-no-defaults: %s"
-		, type->name, type->line, type->column
-		, type->signature
-		, type->signature_no_defaults
+		, name, line, column
+		, type.signature
+		, type.signature_no_defaults
 	);
 
 	return 0;
 
 
-err_1:
-	type_free(type);
-
-err_0:
+err:
 	return devtree_parser_error("type allocation failed");
 }
 
@@ -169,123 +162,50 @@ int symtab_type_attr_add(vector_t *attrs, char const *name, char const *type, ch
 	attr.value = value;
 
 	if(vector_add(attrs, &attr) != 0)
-		goto err;
+		return devtree_parser_error("attribute allocation failed");
 
 	VERBOSE("attr: name=%s, type=%s", name, type);
 
 	return 0;
-
-
-err:
-	return devtree_parser_error("attribute allocation failed");
 }
 
 int symtab_node_add(char const *name, char const *type, file_t *file, size_t line, size_t column){
-	node_t *node;
+	node_t node;
 
 
-	node = malloc(sizeof(node_t));
+	node.name = name;
+	node.type = type;
+	node.file = file;
+	node.column = column;
+	node.line = line;
 
-	if(node == NULL)
-		goto err_0;
+	if(map_add(&file->nodes, name, &node) == NULL)
+		return devtree_parser_error("node allocation failed");
 
-	node->name = name;
-	node->type = type;
-	node->file = file;
-	node->column = column;
-	node->line = line;
-
-	if(node->name == NULL || node->type == NULL)
-		goto err_1;
-
-	if(list_add(&file->nodes, node) != 0)
-		goto err_1;
-
-	VERBOSE("node: name=%s, type=%s, line=%zu, column=%zu", node->name, node->type, node->line, node->column);
+	VERBOSE("node: name=%s, type=%s, line=%zu, column=%zu", name, type, line, column);
 
 	return 0;
-
-
-err_1:
-	node_free(node);
-
-err_0:
-	return devtree_parser_error("node allocation failed");
 }
 
 type_t *symtab_type(file_t *file, char const *name){
-	return search_type(file, name);
+	return search(file, offsetof(file_t, types), name);
 }
 
 node_t *symtab_node(file_t *file, char const *name){
-	return search_node(file, name);
+	return search(file, offsetof(file_t, nodes), name);
 }
 
 
 /* local functions */
-static file_t *file_realloc(file_t *file, char const *uri, char const *text, file_t *parent){
-	if(file == NULL)
-		file = calloc(1, sizeof(file_t));
-
-	if(file == NULL)
-		goto err_0;
-
-	file_reset(file);
-
-	// only allocate uri when not reusing the file object
-	if(file->uri == NULL)
-		file->uri = strcache(uri);
-
-	if(file->uri == NULL)
-		goto err_1;
-
-	file->path = file->uri + 7;
-	file->text = (text != NULL) ? stralloc(text) : file_read(file->path);
-
-	if(file->text == NULL)
-		goto err_1;
-
-	if(list_add(&files, file) != 0)
-		goto err_1;
-
-	if(parent != NULL && list_add(&parent->header, file) != 0)
-		goto err_1;
-
-	return file;
-
-
-err_1:
-	file_free(file);
-
-err_0:
-	ERROR("file allocation failed \"%s\"", uri);
-
-	return NULL;
-}
-
-static void file_reset(file_t *file){
-	type_t *type;
-	node_t *node;
-
-
-	list_rm(&files, file);
-
-	list_for_each(file->types, type)
-		type_free(type);
-
-	list_for_each(file->nodes, node)
-		node_free(node);
-
-	list_free(&file->header);
-	list_free(&file->types);
-	list_free(&file->nodes);
+static int file_reset(file_t *file, char const *text){
+	vector_clear(&file->header);
+	map_clear(&file->types);
+	map_clear(&file->nodes);
 
 	free((void*)file->text);
-}
+	file->text = (text != NULL) ? stralloc(text) : file_read(file->path);
 
-static void file_free(file_t *file){
-	file_reset(file);
-	free(file);
+	return (file->text == NULL) ? -1 : 0;
 }
 
 static char const *file_resolve(char const *name, size_t name_len, file_t *parent){
@@ -337,45 +257,24 @@ static char const *file_resolve(char const *name, size_t name_len, file_t *paren
 	return real;
 }
 
-static void type_free(type_t *type){
-	list_rm(&type->file->types, type);
-
-	vector_reset(&type->attrs);
-	free(type);
-}
-
-static void node_free(node_t *node){
-	list_rm(&node->file->nodes, node);
-
-	free(node);
-}
-
-static void *search(file_t *file, list_t *list, char const *name, size_t offset, void *(*cb)(file_t *, char const *)){
+static void *search(file_t *file, size_t map_offset, char const *name){
 	void *obj;
-	file_t *hdr;
+	file_t **hdr;
 
 
-	list_for_each(list, obj){
-		if(strcmp(*((char**)obj) + offset, name) == 0)
-			return obj;
-	}
+	obj = map_lookup((map_t*)((char*)file + map_offset), name);
 
-	list_for_each(file->header, hdr){
-		obj = cb(hdr, name);
+	if(obj != NULL)
+		return obj;
+
+	vector_for_each(&file->header, hdr){
+		obj = search(*hdr, map_offset, name);
 
 		if(obj != NULL)
 			return obj;
 	}
 
 	return NULL;
-}
-
-static void *search_type(file_t *file, char const *name){
-	return search(file, file->types, name, offsetof(type_t, name), search_type);
-}
-
-static void *search_node(file_t *file, char const *name){
-	return search(file, file->nodes, name, offsetof(node_t, name), search_node);
 }
 
 static char const *fmt_signature(vector_t *attrs, bool no_defaults){
@@ -421,4 +320,69 @@ static char const *sig_fmt(vector_t *attrs, size_t sig_len, bool no_defaults){
 	strcpy(sig + pos - 2, ")");
 
 	return strcache(sig);
+}
+
+static int file_kvalloc(void const **key, void **val){
+	char const *uri = (char const*)(*key);
+	file_t *file;
+
+
+	file = calloc(1, sizeof(file_t));
+
+	if(file == NULL)
+		goto err_0;
+
+	file->uri = strcache(uri);
+
+	if(file->uri == NULL)
+		goto err_1;
+
+	file->text = NULL;
+	file->path = file->uri + 7;
+	file->header = VECTOR_INITIALISER(sizeof(file_t*));
+	file->types = MAP_INITIALISER(map_hash_str, map_kmatch_str, type_kvalloc, type_kvfree);
+	file->nodes = MAP_INITIALISER(map_hash_str, map_kmatch_str, node_kvalloc, node_kvfree);
+
+	*key = file->uri;
+	*val = file;
+
+	return 0;
+
+
+err_1:
+	free(file);
+
+err_0:
+	ERROR("file allocation failed \"%s\"", *key);
+
+	return -1;
+}
+
+static void file_kvfree(void *key, void *val){
+	file_t *file = (file_t*)val;
+
+
+	vector_reset(&file->header);
+	map_reset(&file->types);
+	map_reset(&file->nodes);
+
+	free((void*)file->text);
+	free(file);
+}
+
+static int type_kvalloc(void const **key, void **val){
+	return map_alloc_dup(val, sizeof(type_t));
+}
+
+static void type_kvfree(void *key, void *val){
+	vector_reset(&((type_t*)val)->attrs);
+	free(val);
+}
+
+static int node_kvalloc(void const **key, void **val){
+	return map_alloc_dup(val, sizeof(node_t));
+}
+
+static void node_kvfree(void *key, void *val){
+	free(val);
 }
