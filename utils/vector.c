@@ -72,3 +72,10 @@ void *vector_get(vector_t *v, size_t idx){
 
 	return v->buf + idx * v->dt_size;
 }
+
+size_t vector_index(vector_t *v, void *el){
+	size_t i = (el - v->buf) / v->dt_size;
+
+
+	return (i > v->size) ? v->size : i;
+}

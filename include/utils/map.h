@@ -53,6 +53,7 @@ typedef struct{
 void map_reset(map_t *map);
 
 void *map_add(map_t *map, void *key, void *value);
+void map_rm(map_t *map, void *key);
 void *map_lookup(map_t *map, void *key);
 
 void *map_iter(map_t *map, map_iter_t *iter);

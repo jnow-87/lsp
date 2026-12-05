@@ -52,6 +52,12 @@ TEST(map_cycle){
 	ASSERT_PTR_NEQ((s = map_lookup(&map, "ab")), NULL); r |= TEST_STR_EQ(s, "ab");
 	ASSERT_PTR_NEQ((s = map_lookup(&map, "ba")), NULL); r |= TEST_STR_EQ(s, "ba");
 
+	// remove an element
+	map_rm(&map, "ab");
+	r |= TEST_INT_EQ(map.size, 1);
+	r |= TEST_PTR_EQ(map_lookup(&map, "ab"), NULL);
+	r |= TEST_PTR_NEQ(map_lookup(&map, "ba"), NULL);
+
 	map_reset(&map);
 
 	r |= TEST_INT_EQ(stats.kvalloc_called, 2);

@@ -133,6 +133,22 @@ TEST(vector_get){
 	return -r;
 }
 
+TEST(vector_index){
+	int r = 0;
+	vector_t v;
+
+
+	r |= init(&v);
+	r |= TEST_INT_NEQ(v.size, 0);
+
+	for(size_t i=0; i<v.size; i++)
+		r |= TEST_INT_EQ(vector_index(&v, vector_get(&v, i)), i);
+
+	vector_reset(&v);
+
+	return -r;
+}
+
 TEST(vector_foreach){
 	int r = 0;
 	int x;

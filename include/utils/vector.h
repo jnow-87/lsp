@@ -45,6 +45,7 @@ int vector_add(vector_t *v, void *buf);
 void vector_rm(vector_t *v, size_t idx);
 
 void *vector_get(vector_t *v, size_t idx);
+size_t vector_index(vector_t *v, void *el);
 
 
 #endif // VECTOR_H
