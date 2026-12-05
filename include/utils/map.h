@@ -23,7 +23,7 @@
 	.hash = hash_cb, \
 	.kmatch = key_match_cb, \
 	.kvalloc = kv_alloc_cb, \
-	.kvfree = kv_free_cb, \
+	.kvfree = (((kv_free_cb) == NULL) ? map_kvfree_nop : (kv_free_cb)), \
 }
 
 #define map_for_each(map, el) \
@@ -58,6 +58,8 @@ void map_rm(map_t *map, void *key);
 void *map_lookup(map_t *map, void *key);
 
 void *map_iter(map_t *map, map_iter_t *iter);
+
+void map_kvfree_nop(void *key, void *value);
 
 
 #endif // MAP_H

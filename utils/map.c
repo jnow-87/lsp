@@ -63,7 +63,7 @@ void *map_add(map_t *map, void *key, void *value){
 	e.key = key;
 	e.value = value;
 
-	if(map->kvalloc(&e.key, &e.value) != 0)
+	if(map->kvalloc != NULL && map->kvalloc(&e.key, &e.value) != 0)
 		goto err_0;
 
 	if(add(map, &e) != 0)
@@ -128,6 +128,9 @@ void *map_iter(map_t *map, map_iter_t *iter){
 	}
 
 	return NULL;
+}
+
+void map_kvfree_nop(void *key, void *value){
 }
 
 
