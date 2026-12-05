@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
 #include <utils/vector.h>
 #include <utils/map.h>
 #include <utils/math.h>
@@ -128,6 +129,35 @@ void *map_iter(map_t *map, map_iter_t *iter){
 	}
 
 	return NULL;
+}
+
+size_t map_hash_str(void *key){
+	size_t h = 0;
+
+
+	for(char *s=key; *s!=0; s++)
+		h += *s;
+
+	return h;
+}
+
+int map_kmatch_str(void *key0, void *key1){
+	return strcmp(key0, key1);
+}
+
+int map_alloc_dup(void **src, size_t n){
+	void *x;
+
+
+	x = malloc(n);
+
+	if(x == NULL)
+		return -1;
+
+	memcpy(x, *src, n);
+	*src = x;
+
+	return 0;
 }
 
 void map_kvfree_nop(void *key, void *value){
