@@ -39,6 +39,9 @@ TEST(map_cycle){
 
 	memset(&stats, 0, sizeof(stats));
 
+	// lookup on an empty map doesn't cause any faults
+	r |= TEST_PTR_EQ(map_lookup(&map, "ab"), NULL);
+
 	// add multiple keys whereas one is attempted twice, which must fail
 	r |= TEST_PTR_NEQ(map_add(&map, "ab", ""), NULL);
 	r |= TEST_PTR_NEQ((s = map_add(&map, "ba", "")), NULL);
