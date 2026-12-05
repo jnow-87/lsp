@@ -26,8 +26,16 @@
 	.kvfree = kv_free_cb, \
 }
 
+#define map_for_each(map, el) \
+	for(map_iter_t _it={}; (el=map_iter(map, &_it))!=NULL;)
+
 
 /* types */
+typedef struct{
+	size_t table_idx,
+		   vector_idx;
+} map_iter_t;
+
 typedef struct{
 	size_t capacity,
 		   size;
@@ -46,6 +54,8 @@ void map_reset(map_t *map);
 
 void *map_add(map_t *map, void *key, void *value);
 void *map_lookup(map_t *map, void *key);
+
+void *map_iter(map_t *map, map_iter_t *iter);
 
 
 #endif // MAP_H

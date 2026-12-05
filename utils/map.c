@@ -89,6 +89,36 @@ void *map_lookup(map_t *map, void *key){
 	return NULL;
 }
 
+void *map_iter(map_t *map, map_iter_t *iter){
+	vector_t *v;
+
+
+	if(map->capacity == 0)
+		return NULL;
+
+	/* try accessing the element pointed to by iter */
+	v = map->table[iter->table_idx];
+
+	if(v != NULL && iter->vector_idx < v->size){
+		iter->vector_idx++;
+
+		return (void*)((map_entry_t*)vector_get(v, iter->vector_idx - 1))->value;
+	}
+
+	/* search next valid table entry */
+	iter->table_idx++;
+	iter->vector_idx = 0;
+
+	for(; iter->table_idx<map->capacity; iter->table_idx++){
+		v = map->table[iter->table_idx];
+
+		if(v != NULL && v->size > 0)
+			return map_iter(map, iter);
+	}
+
+	return NULL;
+}
+
 
 /* local functions */
 static int add(map_t *map, map_entry_t *e){
