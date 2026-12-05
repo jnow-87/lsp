@@ -31,13 +31,18 @@ typedef struct{
 static int add(map_t *map, map_entry_t *e);
 static int rehash(map_t *map);
 static map_entry_t *lookup(map_t *map, void *key, size_t *table_idx);
-static void cleanup(map_t *map, bool free_payload);
+static void cleanup(map_t *map, bool free_map, bool free_payload);
 
 
 /* global functions */
 void map_reset(map_t *map){
-	cleanup(map, true);
+	cleanup(map, true, true);
 	*map = MAP_INITIALISER(map->hash, map->kmatch, map->kvalloc, map->kvfree);
+}
+
+void map_clear(map_t *map){
+	cleanup(map, false, true);
+	map->size = 0;
 }
 
 void *map_add(map_t *map, void *key, void *value){
@@ -173,13 +178,13 @@ static int rehash(map_t *map){
 		}
 	}
 
-	cleanup(&old, false);
+	cleanup(&old, true, false);
 
 	return 0;
 
 
 err_1:
-	cleanup(map, false);
+	cleanup(map, true, false);
 
 err_0:
 	map->capacity = old.capacity;
@@ -211,7 +216,7 @@ static map_entry_t *lookup(map_t *map, void *key, size_t *table_idx){
 	return NULL;
 }
 
-static void cleanup(map_t *map, bool free_payload){
+static void cleanup(map_t *map, bool free_map, bool free_payload){
 	map_entry_t *e;
 
 
@@ -219,13 +224,18 @@ static void cleanup(map_t *map, bool free_payload){
 		if(map->table[i] != NULL){
 			if(free_payload){
 				vector_for_each(map->table[i], e)
-					map->kvfree(e->key, e->value);
+					map->kvfree((void*)e->key, (void*)e->value);
 			}
 
-			vector_reset(map->table[i]);
-			free(map->table[i]);
+			if(free_map){
+				vector_reset(map->table[i]);
+				free(map->table[i]);
+			}
+			else
+				vector_clear(map->table[i]);
 		}
 	}
 
-	free(map->table);
+	if(free_map)
+		free(map->table);
 }

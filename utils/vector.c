@@ -31,8 +31,10 @@ void vector_reset(vector_t *v){
 		return;
 
 	free(v->buf);
+	*v = VECTOR_INITIALISER(v->dt_size);
+}
 
-	v->capacity = 0;
+void vector_clear(vector_t *v){
 	v->size = 0;
 }
 

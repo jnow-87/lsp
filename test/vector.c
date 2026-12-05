@@ -39,10 +39,28 @@ TEST(vector_reset){
 	r |= TEST_INT_EQ(vector_init(&v, sizeof(int), 20), 0);
 	vector_reset(&v);
 
+	r |= TEST_PTR_EQ(v.buf, NULL);
 	r |= TEST_INT_EQ(v.capacity, 0);
 	r |= TEST_INT_EQ(v.size, 0);
 	r |= TEST_INT_EQ(v.dt_size, sizeof(int));
 
+	return -r;
+}
+
+TEST(vector_clear){
+	int r = 0;
+	vector_t v;
+
+
+	r |= TEST_INT_EQ(vector_init(&v, sizeof(int), 20), 0);
+	vector_clear(&v);
+
+	r |= TEST_PTR_NEQ(v.buf, NULL);
+	r |= TEST_INT_NEQ(v.capacity, 0);
+	r |= TEST_INT_EQ(v.size, 0);
+	r |= TEST_INT_EQ(v.dt_size, sizeof(int));
+
+	vector_reset(&v);
 	return -r;
 }
 

@@ -40,6 +40,7 @@ typedef struct{
 /* prototypes */
 int vector_init(vector_t *v, size_t dt_size, size_t capa);
 void vector_reset(vector_t *v);
+void vector_clear(vector_t *v);
 
 int vector_add(vector_t *v, void *buf);
 void vector_rm(vector_t *v, size_t idx);

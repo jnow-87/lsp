@@ -63,8 +63,30 @@ TEST(map_cycle){
 
 	map_reset(&map);
 
+	r |= TEST_PTR_EQ(map.table, NULL);
+
 	r |= TEST_INT_EQ(stats.kvalloc_called, 2);
 	r |= TEST_INT_EQ(stats.kvfree_called, 2);
+
+	return -r;
+}
+
+TEST(map_clear){
+	int r = 0;
+	map_t map = MAP_INITIALISER(map_hash_str, map_kmatch_str, kvalloc, kvfree);
+	char *s;
+
+
+	r |= TEST_PTR_NEQ(map_add(&map, "ab", ""), NULL);
+	r |= TEST_PTR_NEQ((s = map_add(&map, "ba", "")), NULL);
+
+	map_clear(&map);
+
+	r |= TEST_INT_EQ(map.size, 0);
+	r |= TEST_INT_NEQ(map.capacity, 0);
+	r |= TEST_PTR_NEQ(map.table, NULL);
+
+	map_reset(&map);
 
 	return -r;
 }
