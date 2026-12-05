@@ -16,7 +16,7 @@
 
 
 /* local/static prototypes */
-static int kvalloc(void **key, void **val);
+static int kvalloc(void const **key, void **val);
 static void kvfree(void *key, void *val);
 
 
@@ -179,11 +179,11 @@ TEST(map_iter){
 	return -r;
 }
 
-static int kvalloc(void **key, void **val){
+static int kvalloc(void const **key, void **val){
 	stats.kvalloc_called++;
 
 	*key = strdup(*key);
-	*val = *key;
+	*val = (void*)*key;
 
 	return (*key != NULL) ? 0 : -1;
 }

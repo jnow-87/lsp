@@ -14,7 +14,7 @@
 
 
 /* local/static prototypes */
-static int kvalloc(void **key, void **value);
+static int kvalloc(void const **key, void **value);
 static void kvfree(void *key, void *value);
 
 
@@ -37,7 +37,7 @@ char *stralloc(char const *s){
 }
 
 char *strcache(char const *s){
-	return map_add(&cache, (void*)s, (void*)s);
+	return map_add(&cache, s, (void*)s);
 }
 
 int strmatch(char const *s, FILE *fp){
@@ -62,9 +62,9 @@ void str_cache_reset(){
 
 
 /* local functions */
-static int kvalloc(void **key, void **val){
+static int kvalloc(void const **key, void **val){
 	*key = strdup(*key);
-	*val = *key;
+	*val = (void*)*key;
 
 	return (*key != NULL) ? 0 : -1;
 }

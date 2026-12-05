@@ -42,9 +42,9 @@ typedef struct{
 
 	vector_t **table;
 
-	size_t (*hash)(void *key);
-	int (*kmatch)(void *key0, void *key1);
-	int (*kvalloc)(void **key, void **value);
+	size_t (*hash)(void const *key);
+	int (*kmatch)(void const *key0, void const *key1);
+	int (*kvalloc)(void const **key, void **value);
 	void (*kvfree)(void *key, void *value);
 } map_t;
 
@@ -53,14 +53,14 @@ typedef struct{
 void map_reset(map_t *map);
 void map_clear(map_t *map);
 
-void *map_add(map_t *map, void *key, void *value);
-void map_rm(map_t *map, void *key);
-void *map_lookup(map_t *map, void *key);
+void *map_add(map_t *map, void const *key, void *value);
+void map_rm(map_t *map, void const *key);
+void *map_lookup(map_t *map, void const *key);
 
 void *map_iter(map_t *map, map_iter_t *iter);
 
-size_t map_hash_str(void *key);
-int map_kmatch_str(void *key0, void *key1);
+size_t map_hash_str(void const *key);
+int map_kmatch_str(void const *key0, void const *key1);
 
 int map_alloc_dup(void **src, size_t n);
 void map_kvfree_nop(void *key, void *value);
