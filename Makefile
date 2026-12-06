@@ -46,7 +46,7 @@ cflags := \
 	$(CONFIG_CFLAGS) \
 	$(warnflags) \
 	-std=c2x \
-	-fno-lto \
+	-flto \
 	-O2
 
 # some library functions are reported as undefined when
@@ -71,7 +71,7 @@ ldlibs := \
 
 # coverage flags
 ifeq ($(CONFIG_CODE_COVERAGE),y)
-  cflags += -fprofile-arcs -ftest-coverage --coverage
+  cflags += -fprofile-arcs -ftest-coverage --coverage -fno-lto
   cxxflags += -fprofile-arcs -ftest-coverage --coverage
   ldlibs += -lgcov
 endif
