@@ -39,6 +39,7 @@ TEST(vector_reset){
 	r |= TEST_INT_EQ(vector_init(&v, sizeof(int), 20), 0);
 	vector_reset(&v);
 
+	r |= TEST_PTR_EQ(v.buf, NULL);
 	r |= TEST_INT_EQ(v.capacity, 0);
 	r |= TEST_INT_EQ(v.size, 0);
 	r |= TEST_INT_EQ(v.dt_size, sizeof(int));
@@ -46,34 +47,45 @@ TEST(vector_reset){
 	return -r;
 }
 
+TEST(vector_clear){
+	int r = 0;
+	vector_t v;
+
+
+	r |= TEST_INT_EQ(vector_init(&v, sizeof(int), 20), 0);
+	vector_clear(&v);
+
+	r |= TEST_PTR_NEQ(v.buf, NULL);
+	r |= TEST_INT_NEQ(v.capacity, 0);
+	r |= TEST_INT_EQ(v.size, 0);
+	r |= TEST_INT_EQ(v.dt_size, sizeof(int));
+
+	vector_reset(&v);
+	return -r;
+}
+
 TEST(vector_add){
 	int r = 0;
-	int x;
 	vector_t v;
 
 
 	r |= vector_init(&v, sizeof(int), 2);
 
-	x = 10;
-	r |= TEST_INT_EQ(vector_add(&v, &x), 0);
+	r |= TEST_INT_EQ(vector_add(&v, &(int){ 10 }), 0);
 	r |= TEST_INT_EQ(v.capacity, 2);
 	r |= TEST_INT_EQ(v.size, 1);
 
-	x = 20;
-	r |= TEST_INT_EQ(vector_add(&v, &x), 0);
+	r |= TEST_INT_EQ(vector_add(&v, &(int){ 20 }), 0);
 	r |= TEST_INT_EQ(v.capacity, 2);
 	r |= TEST_INT_EQ(v.size, 2);
 
-	x = 30;
-	r |= TEST_INT_EQ(vector_add(&v, &x), 0);
+	r |= TEST_INT_EQ(vector_add(&v, &(int){ 30 }), 0);
 	r |= TEST_INT_EQ(v.capacity, 10);
 	r |= TEST_INT_EQ(v.size, 3);
 
 	r |= TEST_INT_EQ(((int*)v.buf)[0], 10);
 	r |= TEST_INT_EQ(((int*)v.buf)[1], 20);
 	r |= TEST_INT_EQ(((int*)v.buf)[2], 30);
-
-	r |= TEST_INT_EQ(vector_add(&v, &x), 0);
 
 	vector_reset(&v);
 
@@ -133,6 +145,22 @@ TEST(vector_get){
 	return -r;
 }
 
+TEST(vector_index){
+	int r = 0;
+	vector_t v;
+
+
+	r |= init(&v);
+	r |= TEST_INT_NEQ(v.size, 0);
+
+	for(size_t i=0; i<v.size; i++)
+		r |= TEST_INT_EQ(vector_index(&v, vector_get(&v, i)), i);
+
+	vector_reset(&v);
+
+	return -r;
+}
+
 TEST(vector_foreach){
 	int r = 0;
 	int x;
@@ -156,16 +184,15 @@ TEST(vector_foreach){
 
 static int init(vector_t *v){
 	int r = 0;
-	int x;
 
 
 	r |= TEST_INT_EQ(vector_init(v, sizeof(int), 20), 0);
 
-	x = 10; r |= TEST_INT_EQ(vector_add(v, &x), 0);
-	x = 20; r |= TEST_INT_EQ(vector_add(v, &x), 0);
-	x = 30; r |= TEST_INT_EQ(vector_add(v, &x), 0);
-	x = 40; r |= TEST_INT_EQ(vector_add(v, &x), 0);
-	x = 50; r |= TEST_INT_EQ(vector_add(v, &x), 0);
+	r |= TEST_INT_EQ(vector_add(v, &(int){ 10 }), 0);
+	r |= TEST_INT_EQ(vector_add(v, &(int){ 20 }), 0);
+	r |= TEST_INT_EQ(vector_add(v, &(int){ 30 }), 0);
+	r |= TEST_INT_EQ(vector_add(v, &(int){ 40 }), 0);
+	r |= TEST_INT_EQ(vector_add(v, &(int){ 50 }), 0);
 
 	return -r;
 }

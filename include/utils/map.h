@@ -12,7 +12,7 @@
 
 
 #include <stddef.h>
-#include <utils/list.h>
+#include <utils/vector.h>
 
 
 /* macros */
@@ -23,34 +23,47 @@
 	.hash = hash_cb, \
 	.kmatch = key_match_cb, \
 	.kvalloc = kv_alloc_cb, \
-	.kvfree = kv_free_cb, \
+	.kvfree = (((kv_free_cb) == NULL) ? map_kvfree_nop : (kv_free_cb)), \
 }
+
+#define map_for_each(map, el) \
+	for(map_iter_t _it={}; (el=map_iter(map, &_it))!=NULL;)
 
 
 /* types */
 typedef struct{
-	void *key,
-		 *value;
-} map_entry_t;
+	size_t table_idx,
+		   vector_idx;
+} map_iter_t;
 
 typedef struct{
 	size_t capacity,
 		   size;
 
-	list_t **table;
+	vector_t **table;
 
-	size_t (*hash)(void *key);
-	int (*kmatch)(void *key0, void *key1);
-	int (*kvalloc)(void **key, void **value);
+	size_t (*hash)(void const *key);
+	int (*kmatch)(void const *key0, void const *key1);
+	int (*kvalloc)(void const **key, void **value);
 	void (*kvfree)(void *key, void *value);
 } map_t;
 
 
 /* prototypes */
 void map_reset(map_t *map);
+void map_clear(map_t *map);
 
-void *map_add(map_t *map, void *key, void *value);
-void *map_lookup(map_t *map, void *key);
+void *map_add(map_t *map, void const *key, void *value);
+void map_rm(map_t *map, void const *key);
+void *map_lookup(map_t *map, void const *key);
+
+void *map_iter(map_t *map, map_iter_t *iter);
+
+size_t map_hash_str(void const *key);
+int map_kmatch_str(void const *key0, void const *key1);
+
+int map_alloc_dup(void **src, size_t n);
+void map_kvfree_nop(void *key, void *value);
 
 
 #endif // MAP_H

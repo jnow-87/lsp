@@ -31,8 +31,10 @@ void vector_reset(vector_t *v){
 		return;
 
 	free(v->buf);
+	*v = VECTOR_INITIALISER(v->dt_size);
+}
 
-	v->capacity = 0;
+void vector_clear(vector_t *v){
 	v->size = 0;
 }
 
@@ -71,4 +73,11 @@ void *vector_get(vector_t *v, size_t idx){
 		return NULL;
 
 	return v->buf + idx * v->dt_size;
+}
+
+size_t vector_index(vector_t *v, void *el){
+	size_t i = (el - v->buf) / v->dt_size;
+
+
+	return (i > v->size) ? v->size : i;
 }
