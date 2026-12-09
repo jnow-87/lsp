@@ -12,6 +12,7 @@
 
 
 #include <stdio.h>
+#include <utils/vector.h>
 
 
 /* macros */
@@ -32,6 +33,7 @@ typedef struct{
 
 /* prototypes */
 char *stralloc(char const *s);
+char *strvalloc(vector_t *v);
 char *strcache(char const *s);
 int strmatch(char const *s, FILE *fp);
 

@@ -12,6 +12,7 @@
 #include <string.h>
 #include <utils/map.h>
 #include <utils/string.h>
+#include <utils/vector.h>
 
 
 /* macros */
@@ -39,6 +40,32 @@ char *stralloc(char const *s){
 		strcpy(x, s);
 
 	return x;
+}
+
+char *strvalloc(vector_t *v){
+	size_t n = 0;
+	char *s;
+	char **e;
+
+
+	vector_for_each(v, e)
+		n += strlen(*e);
+
+	s = malloc((n + 1) * sizeof(char));
+
+	if(s == NULL)
+		return NULL;
+
+	n = 0;
+
+	vector_for_each(v, e){
+		strcpy(s + n, *e);
+		n += strlen(*e);
+	}
+
+	s[n] = 0;
+
+	return s;
 }
 
 char *strcache(char const *s){

@@ -1,0 +1,17 @@
+/**
+ * Copyright (C) 2026 Jan Nowotsch
+ * Author Jan Nowotsch	<jan.nowotsch@gmail.com>
+ *
+ * Released under the terms of the GNU GPL v2.0
+ */
+
+
+
+#define single_line_macro oneline
+#define multi_line_macro \
+	a_line \
+	another_line
+
+#define func_style_macro(arg0, arg1) \
+	use arg0 \
+	use arg1

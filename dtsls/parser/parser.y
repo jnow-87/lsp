@@ -96,7 +96,7 @@
 %union{
 	char s[DEVTREE_STRMAX];
 	char const *str_p;
-	vector_t attrs;
+	vector_t v;
 
 	struct{
 		char const *name,
@@ -107,6 +107,8 @@
 /* terminals */
 // preproc
 %token INCLUDE
+%token DEFINE
+%token PP_TEXT_END
 %token <s> HEADER
 
 // general
@@ -153,7 +155,9 @@
 %token ASSERT
 
 /* non-terminals */
-%type <attrs> type-body
+%type <v> macro-args
+%type <v> macro-text
+%type <v> type-body
 %type <type_attr> type-attr
 %type assert
 
@@ -196,10 +200,24 @@ devtree : %empty										{ }
 		| error	';'										{ yyerrok; }
 		| devtree INCLUDE '<' HEADER '>'				{ symtab_file_stage($4, file, NULL); }
 		| devtree INCLUDE '"' HEADER '"'				{ symtab_file_stage($4, file, NULL); }
+		| devtree DEFINE macro PP_TEXT_END				{ }
 		| devtree ';'									{ }
 		| devtree typedef ';'							{ }
 		| devtree node ';'								{ }
 		;
+
+/* macro */
+macro : idfr macro-text									{ EABORT(symtab_macro_add($1, &$2, NULL, file, @1.first_line, @1.first_column)); }
+	  | idfr '(' macro-args ')' macro-text				{ EABORT(symtab_macro_add($1, &$5, &$3, file, @1.first_line, @1.first_column)); }
+	  ;
+
+macro-args : %empty										{ $$ = VECTOR_INITIALISER(sizeof(char*)); devtreeunput(','); }
+		   | macro-args ',' idfr						{ EABORT(symtab_macro_arg_add(&$$, $3)); }
+		   ;
+
+macro-text : %empty										{ $$ = VECTOR_INITIALISER(sizeof(char*)); }
+		   | macro-text STRING							{ EABORT(vector_add(&$$, &(char const*){ STRCACHE($2) })); }
+		   ;
 
 /* typedef */
 typedef : TYPEDEF '{' type-body '}' idfr				{ EABORT(symtab_type_add($5, &$3, file, @1.first_line, @1.first_column)); }

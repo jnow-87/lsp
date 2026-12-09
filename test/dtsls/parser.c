@@ -31,6 +31,7 @@
 /* local/static prototypes */
 static int reset();
 
+static int cmp_macro(macro_t *macro, size_t line, size_t column, char const *text, size_t n, char const *args[]);
 static int cmp_type(type_t *type, size_t line, size_t column, size_t n, type_attr_t *attrs);
 static int cmp_node(node_t *node, char const *type, size_t line, size_t column);
 
@@ -117,6 +118,32 @@ TEST(dtsls_parser_include){
 	return -r;
 }
 
+TEST(dtsls_parser_macros){
+	int r = 0;
+	file_t *file;
+	macro_t *macro;
+
+
+	ASSERT_INT_EQ(reset(), 0)
+
+	r |= TEST_INT_EQ(symtab_update("macros.dts", NULL), 0);
+
+	ASSERT_PTR_NEQ((file = symtab_file_lookup(FILE_URI("macros.dts"))), NULL);
+
+	r |= TEST_PTR_NEQ((macro = symtab_macro(file, "single_line_macro")), NULL);
+	r |= cmp_macro(macro, 10, 9, " oneline", 0, NULL);
+
+	r |= TEST_PTR_NEQ((macro = symtab_macro(file, "multi_line_macro")), NULL);
+	r |= cmp_macro(macro, 11, 9, " \ta_line \tanother_line", 0, NULL);
+
+	r |= TEST_PTR_NEQ((macro = symtab_macro(file, "func_style_macro")), NULL);
+	r |= cmp_macro(macro, 15, 9, " \tuse arg0 \tuse arg1", 2, (char const*[]){ "arg0", "arg1" });
+
+	r |= TEST_INT_EQ(reset(), 0);
+
+	return -r;
+}
+
 static int reset(){
 	dir_t *dir;
 
@@ -135,6 +162,24 @@ static int reset(){
 	}
 
 	return 0;
+}
+
+static int cmp_macro(macro_t *macro, size_t line, size_t column, char const *text, size_t n, char const *args[]){
+	int r = 0;
+
+
+	if(macro == NULL)
+		return -1;
+
+	r |= TEST_INT_EQ(macro->args.size, n);
+	r |= TEST_INT_EQ(macro->line, line);
+	r |= TEST_INT_EQ(macro->column, column);
+	r |= TEST_STR_EQ(macro->text, text);
+
+	for(size_t i=0; i<n; i++)
+		r |= TEST_STR_EQ(*(char**)vector_get(&macro->args, i), args[i]);
+
+	return -r;
 }
 
 static int cmp_type(type_t *type, size_t line, size_t column, size_t n, type_attr_t *attrs){

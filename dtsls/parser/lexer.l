@@ -40,12 +40,15 @@
 	/* static variables */
 	static unsigned int devtree_col = 1;
 	static unsigned int devtree_line = 1;
-
 %}
 
 /* start states */
 %x PREPROC
 %x PP_INC
+%x PP_DEF
+%x PP_ARGS
+%x PP_TEXT
+
 %x MULTI_LINE_COMMENT
 
 
@@ -55,12 +58,25 @@
 	/* preprocessor */
 #[ \t]*							{ BEGIN PREPROC; }
 <PREPROC>include[ \t]*			{ BEGIN PP_INC; return INCLUDE; }
+<PREPROC>define[ \t]*			{ BEGIN PP_DEF; return DEFINE; }
 <PREPROC>\\\r?\n				{ INC_LINE; /* skip over line concatenations using '\\' */}
 <PREPROC>\n						{ INC_LINE; BEGIN INITIAL; }
 <PREPROC>.						{ }
+
 <PP_INC>[<>\"]					{ return devtreetext[0]; }
 <PP_INC>[a-zA-Z0-9\/\._-]+		{ return STRVAL(HEADER); }
 <PP_INC>\n						{ INC_LINE; BEGIN INITIAL; }
+
+<PP_DEF>[a-zA-Z][a-zA-Z_0-9]*	{ BEGIN PP_TEXT; return STRVAL(IDFR); }
+<PP_DEF>[a-zA-Z][a-zA-Z_0-9]*\(	{ BEGIN PP_ARGS; devtreeunput('('); return devtree_parser_strcpy(devtreelval.s, devtreetext, devtreeleng - 1, IDFR); }
+<PP_ARGS>[(,]					{ return devtreetext[0]; }
+<PP_ARGS>\\\r?\n				{ INC_LINE; }
+<PP_ARGS>\n						{ INC_LINE; BEGIN INITIAL; }
+<PP_ARGS>[a-zA-Z][a-zA-Z_0-9]*	{ return STRVAL(IDFR); }
+<PP_ARGS>\)						{ BEGIN PP_TEXT; return ')'; }
+<PP_TEXT>\\\r?\n				{ INC_LINE; }
+<PP_TEXT>\n						{ INC_LINE; BEGIN INITIAL; return PP_TEXT_END; }
+<PP_TEXT>[^\r\n\\]*				{ STRVAL(IDFR); return STRVAL(STRING); }
 
 	/* typedef */
 "typedef"						{ return TYPEDEF; }
@@ -104,7 +120,6 @@
 \/=								{ return DIVIDEEQ; }
 %=								{ return MODULOEQ; }
 \+\+							{ return UNARYPLUS; }
-
 
 	/* comments */
 \/\/.*\r?\n						{ INC_LINE }
