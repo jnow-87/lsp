@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <alloca.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <libgen.h>
@@ -32,8 +33,6 @@ static char const *file_resolve(char const *name, size_t name_len, file_t *paren
 static void *search(file_t *file, size_t map_offset, char const *name);
 
 static char const *fmt_signature(vector_t *attrs, bool no_defaults);
-static size_t sig_count(vector_t *attrs, bool no_defaults);
-static char const *sig_fmt(vector_t *attr, size_t sig_len, bool no_defaults);
 
 static int file_kvalloc(void const **key, void **val);
 static void file_kvfree(void *key, void *val);
@@ -278,46 +277,38 @@ static void *search(file_t *file, size_t map_offset, char const *name){
 }
 
 static char const *fmt_signature(vector_t *attrs, bool no_defaults){
-	return sig_fmt(attrs, sig_count(attrs, no_defaults), no_defaults);
-}
-
-static size_t sig_count(vector_t *attrs, bool no_defaults){
-	size_t len = 2;
+	size_t n = 2;
+	char *sig;
 	type_attr_t *attr;
 
 
+	/* determine signature length */
 	vector_for_each(attrs, attr){
 		if(strcmp(attr->name, "compatible") == 0 || (no_defaults && attr->value != NULL))
 			continue;
 
-		len += strlen(attr->name);
-		len += 1 /* '=' */ + 2;	/* ", " */
-		len += (attr->value == NULL) ? strlen(attr->type) + 2 /* "<>" */ : strlen(attr->value);
+		n += strlen(attr->name);
+		n += 1 /* '=' */ + 2;	/* ", " */
+		n += (attr->value == NULL) ? strlen(attr->type) + 2 /* "<>" */ : strlen(attr->value);
 	}
 
-	return len;
-}
+	sig = alloca(n + 1);
 
-static char const *sig_fmt(vector_t *attrs, size_t sig_len, bool no_defaults){
-	char sig[sig_len + 1];
-	size_t pos;
-	type_attr_t *attr;
-
-
+	/* assemble signature */
 	sig[0] = '(';
-	pos = 1;
+	n = 1;
 
 	vector_for_each(attrs, attr){
 		if(strcmp(attr->name, "compatible") == 0 || (no_defaults && attr->value != NULL))
 			continue;
 
-		if(attr->value != NULL)	pos += sprintf(sig + pos, "%s=%s", attr->name, attr->value);
-		else					pos += sprintf(sig + pos, "%s=<%s>", attr->name, attr->type);
+		if(attr->value != NULL)	n += sprintf(sig + n, "%s=%s", attr->name, attr->value);
+		else					n += sprintf(sig + n, "%s=<%s>", attr->name, attr->type);
 
-		pos += sprintf(sig + pos, ", ");
+		n += sprintf(sig + n, ", ");
 	}
 
-	strcpy(sig + pos - 2, ")");
+	strcpy(sig + n - 2, ")");
 
 	return strcache(sig);
 }
