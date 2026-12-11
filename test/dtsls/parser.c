@@ -27,8 +27,6 @@
 		.value = _value, \
 	}
 
-#define STREQ(s0, s1)	((s0) == (s1) || strcmp(s0, s1) == 0)
-
 
 /* local/static prototypes */
 static int reset();
@@ -83,8 +81,8 @@ TEST(dtsls_parser_single){
 	r |= TEST_PTR_NEQ((type = symtab_type(file, "simple_t")), NULL);
 	r |= cmp_type(type, 10, 1, 2, (type_attr_t[]){
 		ATTR("ptr", "addr", NULL),
-		ATTR("arr", "int32[2]", NULL) }
-	);
+		ATTR("arr", "int32[2]", NULL)
+	});
 
 	r |= TEST_INT_EQ(reset(), 0);
 
@@ -141,7 +139,6 @@ static int reset(){
 
 static int cmp_type(type_t *type, size_t line, size_t column, size_t n, type_attr_t *attrs){
 	int r = 0;
-	bool match;
 	type_attr_t *a,
 				*e;
 
@@ -154,18 +151,12 @@ static int cmp_type(type_t *type, size_t line, size_t column, size_t n, type_att
 	r |= TEST_INT_EQ(type->column, column);
 
 	for(size_t i=0; i<n; i++){
-		match = false;
 		e = attrs + i;
-		TEST_LOG("attr: name=%s, type=%s, value=%s\n", e->name, e->type, e->value);
+		a = vector_get(&type->attrs, i);
 
-		vector_for_each(&type->attrs, a){
-			match = STREQ(a->name, e->name) && STREQ(a->type, e->type) && STREQ(a->value, e->value);
-
-			if(match)
-				break;
-		}
-
-		r |= TEST_INT_EQ(match, true);
+		r |= (a->name != e->name) ? TEST_STR_EQ(a->name, e->name) : 0;
+		r |= (a->type != e->type) ? TEST_STR_EQ(a->type, e->type) : 0;
+		r |= (a->value != e->value) ? TEST_STR_EQ(a->value, e->value) : 0;
 	}
 
 	return -r;
