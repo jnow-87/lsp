@@ -12,6 +12,10 @@
 #include <utils/vector.h>
 
 
+/* macros */
+#define CAPA_INC	8
+
+
 /* global functions */
 int vector_init(vector_t *v, size_t dt_size, size_t capa){
 	v->buf = malloc(dt_size * capa);
@@ -43,14 +47,15 @@ int vector_add(vector_t *v, void *buf){
 
 
 	if(v->size >= v->capacity){
-		v->capacity += 8;
-		t = malloc(v->capacity * v->dt_size);
+		t = malloc((v->capacity + CAPA_INC) * v->dt_size);
 
 		if(t == NULL)
 			return -1;
 
 		memcpy(t, v->buf, v->size * v->dt_size);
 		free(v->buf);
+
+		v->capacity += CAPA_INC;
 		v->buf = t;
 	}
 
