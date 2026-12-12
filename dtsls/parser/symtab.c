@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <alloca.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <libgen.h>
@@ -31,12 +32,14 @@ static char const *file_resolve(char const *name, size_t name_len, file_t *paren
 
 static void *search(file_t *file, size_t map_offset, char const *name);
 
-static char const *fmt_signature(vector_t *attrs, bool no_defaults);
-static size_t sig_count(vector_t *attrs, bool no_defaults);
-static char const *sig_fmt(vector_t *attr, size_t sig_len, bool no_defaults);
+static char const *fmt_type_signature(vector_t *attrs, bool no_defaults);
+static char const *fmt_macro_signature(vector_t *args);
 
 static int file_kvalloc(void const **key, void **val);
 static void file_kvfree(void *key, void *val);
+
+static int macro_kvalloc(void const **key, void **val);
+static void macro_kvfree(void *key, void *val);
 
 static int type_kvalloc(void const **key, void **val);
 static void type_kvfree(void *key, void *val);
@@ -119,6 +122,43 @@ file_t *symtab_file_lookup(char const *uri){
 	return map_lookup(&files, uri);
 }
 
+int symtab_macro_add(char const *name, vector_t *text, vector_t *args, file_t *file, size_t line, size_t column){
+	macro_t macro;
+
+
+	macro.name = name;
+	macro.text = (text != NULL) ? strvalloc(text) : NULL;
+	macro.signature = (args != NULL) ? fmt_macro_signature(args) : strcache("");
+	macro.args = (args != NULL) ? *args : VECTOR_INITIALISER(sizeof(char*));
+	macro.file = file;
+	macro.line = line;
+	macro.column = column;
+
+	if(text != NULL)
+		vector_reset(text);
+
+	if(macro.text == NULL || macro.signature == NULL || map_add(&file->macros, name, &macro) == NULL)
+		return devtree_parser_error("macro allocation failed");
+
+	VERBOSE(
+		"macro: name=%s, line=%zu, column=%zu\n"
+		"  signature: %s\n"
+		"  text: %s\n"
+		, name, line, column
+		, macro.signature
+		, macro.text
+	);
+
+	return 0;
+}
+
+int symtab_macro_arg_add(vector_t *args, char const *name){
+	if(vector_add(args, &name) != 0)
+		return devtree_parser_error("arg allocation failed");
+
+	return 0;
+}
+
 int symtab_type_add(char const *name, vector_t *attrs, file_t *file, size_t line, size_t column){
 	type_t type;
 
@@ -128,8 +168,8 @@ int symtab_type_add(char const *name, vector_t *attrs, file_t *file, size_t line
 	type.file = file;
 	type.line = line;
 	type.column = column;
-	type.signature = fmt_signature(attrs, false);
-	type.signature_no_defaults = fmt_signature(attrs, true);
+	type.signature = fmt_type_signature(attrs, false);
+	type.signature_no_defaults = fmt_type_signature(attrs, true);
 
 	if(type.signature == NULL || type.signature_no_defaults == NULL)
 		goto err;
@@ -187,6 +227,10 @@ int symtab_node_add(char const *name, char const *type, file_t *file, size_t lin
 	return 0;
 }
 
+macro_t *symtab_macro(file_t *file, char const *name){
+	return search(file, offsetof(file_t, macros), name);
+}
+
 type_t *symtab_type(file_t *file, char const *name){
 	return search(file, offsetof(file_t, types), name);
 }
@@ -199,6 +243,7 @@ node_t *symtab_node(file_t *file, char const *name){
 /* local functions */
 static int file_reset(file_t *file, char const *text){
 	vector_clear(&file->header);
+	map_clear(&file->macros);
 	map_clear(&file->types);
 	map_clear(&file->nodes);
 
@@ -277,47 +322,63 @@ static void *search(file_t *file, size_t map_offset, char const *name){
 	return NULL;
 }
 
-static char const *fmt_signature(vector_t *attrs, bool no_defaults){
-	return sig_fmt(attrs, sig_count(attrs, no_defaults), no_defaults);
-}
-
-static size_t sig_count(vector_t *attrs, bool no_defaults){
-	size_t len = 2;
+static char const *fmt_type_signature(vector_t *attrs, bool no_defaults){
+	size_t n = 2;
+	char *sig;
 	type_attr_t *attr;
 
 
+	/* determine signature length */
 	vector_for_each(attrs, attr){
 		if(strcmp(attr->name, "compatible") == 0 || (no_defaults && attr->value != NULL))
 			continue;
 
-		len += strlen(attr->name);
-		len += 1 /* '=' */ + 2;	/* ", " */
-		len += (attr->value == NULL) ? strlen(attr->type) + 2 /* "<>" */ : strlen(attr->value);
+		n += strlen(attr->name);
+		n += 1 /* '=' */ + 2;	/* ", " */
+		n += (attr->value == NULL) ? strlen(attr->type) + 2 /* "<>" */ : strlen(attr->value);
 	}
 
-	return len;
-}
+	sig = alloca(n + 1);
 
-static char const *sig_fmt(vector_t *attrs, size_t sig_len, bool no_defaults){
-	char sig[sig_len + 1];
-	size_t pos;
-	type_attr_t *attr;
-
-
+	/* assemble signature */
 	sig[0] = '(';
-	pos = 1;
+	n = 1;
 
 	vector_for_each(attrs, attr){
 		if(strcmp(attr->name, "compatible") == 0 || (no_defaults && attr->value != NULL))
 			continue;
 
-		if(attr->value != NULL)	pos += sprintf(sig + pos, "%s=%s", attr->name, attr->value);
-		else					pos += sprintf(sig + pos, "%s=<%s>", attr->name, attr->type);
+		if(attr->value != NULL)	n += sprintf(sig + n, "%s=%s", attr->name, attr->value);
+		else					n += sprintf(sig + n, "%s=<%s>", attr->name, attr->type);
 
-		pos += sprintf(sig + pos, ", ");
+		n += sprintf(sig + n, ", ");
 	}
 
-	strcpy(sig + pos - 2, ")");
+	strcpy(sig + n - 2, ")");
+
+	return strcache(sig);
+}
+
+static char const *fmt_macro_signature(vector_t *args){
+	size_t n = 2;
+	char *sig;
+	char **arg;
+
+
+	/* determine signature length */
+	vector_for_each(args, arg)
+		n += strlen(*arg) +  2 /* ", " */;
+
+	sig = alloca(n + 1);
+
+	/* assemble signature */
+	sig[0] = '(';
+	n = 1;
+
+	vector_for_each(args, arg)
+		n += sprintf(sig + n, "%s, ", *arg);
+
+	strcpy(sig + n - 2, ")");
 
 	return strcache(sig);
 }
@@ -340,6 +401,7 @@ static int file_kvalloc(void const **key, void **val){
 	file->text = NULL;
 	file->path = file->uri + 7;
 	file->header = VECTOR_INITIALISER(sizeof(file_t*));
+	file->macros = MAP_INITIALISER(map_hash_str, map_kmatch_str, macro_kvalloc, macro_kvfree);
 	file->types = MAP_INITIALISER(map_hash_str, map_kmatch_str, type_kvalloc, type_kvfree);
 	file->nodes = MAP_INITIALISER(map_hash_str, map_kmatch_str, node_kvalloc, node_kvfree);
 
@@ -363,11 +425,25 @@ static void file_kvfree(void *key, void *val){
 
 
 	vector_reset(&file->header);
+	map_reset(&file->macros);
 	map_reset(&file->types);
 	map_reset(&file->nodes);
 
 	free((void*)file->text);
 	free(file);
+}
+
+static int macro_kvalloc(void const **key, void **val){
+	return map_alloc_dup(val, sizeof(macro_t));
+}
+
+static void macro_kvfree(void *key, void *val){
+	macro_t *macro = (macro_t*)val;
+
+
+	vector_reset(&macro->args);
+	free((void*)macro->text);
+	free(macro);
 }
 
 static int type_kvalloc(void const **key, void **val){

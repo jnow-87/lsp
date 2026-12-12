@@ -56,6 +56,7 @@ static void *doc_update(char const *path, char const *text){
 static void *definition(char const *uri, size_t line, size_t column){
 	char name[64];
 	file_t *file;
+	macro_t *macro;
 	type_t *type;
 	node_t *node;
 	lsp_list_t *items;
@@ -70,6 +71,11 @@ static void *definition(char const *uri, size_t line, size_t column){
 		return lsp_list_init();
 
 	items = lsp_list_init();
+
+	macro = symtab_macro(file, name);
+
+	if(macro != NULL)
+		fmt_definition(items, name, macro->file, macro->line, macro->column);
 
 	type = symtab_type(file, name);
 
@@ -86,6 +92,7 @@ static void *definition(char const *uri, size_t line, size_t column){
 
 static void *symbols(char const *uri){
 	file_t *file;
+	macro_t *macro;
 	type_t *type;
 	node_t *node;
 	lsp_list_t *items;
@@ -97,6 +104,9 @@ static void *symbols(char const *uri){
 		return lsp_result_error("file not in symbol table");
 
 	items = lsp_list_init();
+
+	map_for_each(&file->macros, macro)
+		fmt_symbol(items, macro->name, macro->signature, LSP_SYM_KIND_STRING, macro->line, macro->column);
 
 	map_for_each(&file->types, type){
 		fmt_symbol(items, type->name, type->signature_no_defaults, LSP_SYM_KIND_FUNCTION, type->line, type->column);
@@ -173,9 +183,15 @@ static void *complete_members(file_t *file, size_t file_idx, lsp_list_t *items){
 
 static void match_symbol(lsp_list_t *items, char const *name, file_t *file){
 	size_t name_len = strlen(name);
+	macro_t *macro;
 	type_t *type;
 	node_t *node;
 
+
+	map_for_each(&file->macros, macro){
+		if(strncmp(macro->name, name, name_len) == 0)
+			fmt_completion(items, macro->signature, macro->name, LSP_SYM_KIND_STRING);
+	}
 
 	map_for_each(&file->types, type){
 		if(strncmp(type->name, name, name_len) == 0){

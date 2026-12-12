@@ -9,6 +9,7 @@
 
 #include <dtsls/config.h>
 #include <dtsls/lsp.h>
+#include <dtsls/macro.h>
 #include <dtsls/symtab.h>
 #include <utils/log.h>
 #include <utils/string.h>
@@ -32,6 +33,7 @@ int main(){
 	log_close();
 	config_free();
 	symtab_free();
+	macro_free();
 	str_cache_reset();
 
 	return 0;

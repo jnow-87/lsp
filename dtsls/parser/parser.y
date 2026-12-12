@@ -17,6 +17,7 @@
 	#include <stdbool.h>
 	#include <stdio.h>
 	#include <dtsls/parser/lexer.lex.h>
+	#include <dtsls/macro.h>
 	#include <dtsls/symtab.h>
 	#include <utils/log.h>
 	#include <utils/string.h>
@@ -50,10 +51,6 @@
 	extern void devtree_lex_reset();
 
 
-	/* prototypes */
-	void devtreeunput(char c);
-
-
 	/* local/static prototypes */
 	static int devtreeerror(file_t *file, char const *s);
 	static void cleanup();
@@ -73,9 +70,14 @@
 
 	/* macros */
 	#define DEVTREE_STRMAX	256
+	#define DEVTREE_ERRSYM	devtree_parser_errsym()
 
 
 	/* prototypes */
+	void devtreeunput(char c);
+	void devtreeunputs(char const *s);
+
+	int devtree_parser_errsym();
 	int devtree_parser_error(char const *fmt, ...);
 	int devtree_parser_strcpy(char *dst, char const *src, size_t n, int token);
 }
@@ -86,6 +88,7 @@
 /* init code */
 %initial-action{
 	dt_script = file;
+	macro_file(file);
 
 	// start lexer
 	devtree_lex_reset();
@@ -96,7 +99,7 @@
 %union{
 	char s[DEVTREE_STRMAX];
 	char const *str_p;
-	vector_t attrs;
+	vector_t v;
 
 	struct{
 		char const *name,
@@ -107,6 +110,8 @@
 /* terminals */
 // preproc
 %token INCLUDE
+%token DEFINE
+%token PP_TEXT_END
 %token <s> HEADER
 
 // general
@@ -153,7 +158,9 @@
 %token ASSERT
 
 /* non-terminals */
-%type <attrs> type-body
+%type <v> macro-args
+%type <v> macro-text
+%type <v> type-body
 %type <type_attr> type-attr
 %type assert
 
@@ -196,10 +203,24 @@ devtree : %empty										{ }
 		| error	';'										{ yyerrok; }
 		| devtree INCLUDE '<' HEADER '>'				{ symtab_file_stage($4, file, NULL); }
 		| devtree INCLUDE '"' HEADER '"'				{ symtab_file_stage($4, file, NULL); }
+		| devtree DEFINE macro PP_TEXT_END				{ }
 		| devtree ';'									{ }
 		| devtree typedef ';'							{ }
 		| devtree node ';'								{ }
 		;
+
+/* macro */
+macro : idfr macro-text									{ EABORT(symtab_macro_add($1, &$2, NULL, file, @1.first_line, @1.first_column)); }
+	  | idfr '(' macro-args ')' macro-text				{ EABORT(symtab_macro_add($1, &$5, &$3, file, @1.first_line, @1.first_column)); }
+	  ;
+
+macro-args : %empty										{ $$ = VECTOR_INITIALISER(sizeof(char*)); devtreeunput(','); }
+		   | macro-args ',' idfr						{ EABORT(symtab_macro_arg_add(&$$, $3)); }
+		   ;
+
+macro-text : %empty										{ $$ = VECTOR_INITIALISER(sizeof(char*)); }
+		   | macro-text STRING							{ EABORT(vector_add(&$$, &(char const*){ STRCACHE($2) })); }
+		   ;
 
 /* typedef */
 typedef : TYPEDEF '{' type-body '}' idfr				{ EABORT(symtab_type_add($5, &$3, file, @1.first_line, @1.first_column)); }
@@ -314,6 +335,10 @@ idfr : IDFR												{ $$ = STRCACHE($1); }
 
 
 /* global functions */
+int devtree_parser_errsym(){
+	return YYSYMBOL_YYEOF;
+}
+
 int devtree_parser_error(char const *fmt, ...){
 	va_list lst;
 
@@ -346,7 +371,7 @@ int devtree_parser_strcpy(char *dst, char const *src, size_t n, int token){
 		// trigger a parser error
 		// this is not the nicest way to trigger an error since it will cause a syntax
 		// error even though it is not a syntax error and therefor confuse the user
-		return YYSYMBOL_YYEOF;
+		return devtree_parser_errsym();
 	}
 
 	strncpy(dst, src, n);
