@@ -47,13 +47,10 @@ int vector_add(vector_t *v, void *buf){
 
 
 	if(v->size >= v->capacity){
-		t = malloc((v->capacity + CAPA_INC) * v->dt_size);
+		t = realloc(v->buf, (v->capacity + CAPA_INC) * v->dt_size);
 
 		if(t == NULL)
 			return -1;
-
-		memcpy(t, v->buf, v->size * v->dt_size);
-		free(v->buf);
 
 		v->capacity += CAPA_INC;
 		v->buf = t;
