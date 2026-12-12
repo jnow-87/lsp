@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <utils/string.h>
 #include <dtsls/config.h>
+#include <dtsls/macro.h>
 #include <dtsls/symtab.h>
 #include <test.h>
 
@@ -122,6 +123,7 @@ TEST(dtsls_parser_macros){
 	int r = 0;
 	file_t *file;
 	macro_t *macro;
+	type_t *type;
 
 
 	ASSERT_INT_EQ(reset(), 0)
@@ -139,6 +141,15 @@ TEST(dtsls_parser_macros){
 	r |= TEST_PTR_NEQ((macro = symtab_macro(file, "func_style_macro")), NULL);
 	r |= cmp_macro(macro, 15, 9, " \tuse arg0 \tuse arg1", 2, (char const*[]){ "arg0", "arg1" });
 
+	r |= TEST_PTR_NEQ((type = symtab_type(file, "with_macro_attrs_t")), NULL);
+	r |= cmp_type(type, 30, 1, 5, (type_attr_t[]){
+		ATTR("compatible", "string", NULL),
+		ATTR("combined", "string", NULL),
+		ATTR("i", "int8", NULL),
+		ATTR("j", "int16", NULL),
+		ATTR("x", "string", NULL),
+	});
+
 	r |= TEST_INT_EQ(reset(), 0);
 
 	return -r;
@@ -148,6 +159,7 @@ static int reset(){
 	dir_t *dir;
 
 
+	macro_free();
 	symtab_free();
 	str_cache_reset();
 

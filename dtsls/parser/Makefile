@@ -10,6 +10,7 @@
 obj-y := \
 	lexer.lex.o \
 	parser.tab.o \
+	macro.o \
 	symtab.o
 
 

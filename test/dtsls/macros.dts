@@ -15,3 +15,21 @@
 #define func_style_macro(arg0, arg1) \
 	use arg0 \
 	use arg1
+
+#define attr_list \
+	int8 i; \
+	int16 j
+
+#define attr(name, type) \
+	type name
+
+#define concat(name) \
+	com ##	name
+
+
+typedef{
+	string compatible;
+	string concat(bined);
+	attr_list;
+	attr(x, string);
+} with_macro_attrs_t;

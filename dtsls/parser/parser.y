@@ -17,6 +17,7 @@
 	#include <stdbool.h>
 	#include <stdio.h>
 	#include <dtsls/parser/lexer.lex.h>
+	#include <dtsls/macro.h>
 	#include <dtsls/symtab.h>
 	#include <utils/log.h>
 	#include <utils/string.h>
@@ -50,10 +51,6 @@
 	extern void devtree_lex_reset();
 
 
-	/* prototypes */
-	void devtreeunput(char c);
-
-
 	/* local/static prototypes */
 	static int devtreeerror(file_t *file, char const *s);
 	static void cleanup();
@@ -73,9 +70,14 @@
 
 	/* macros */
 	#define DEVTREE_STRMAX	256
+	#define DEVTREE_ERRSYM	devtree_parser_errsym()
 
 
 	/* prototypes */
+	void devtreeunput(char c);
+	void devtreeunputs(char const *s);
+
+	int devtree_parser_errsym();
 	int devtree_parser_error(char const *fmt, ...);
 	int devtree_parser_strcpy(char *dst, char const *src, size_t n, int token);
 }
@@ -86,6 +88,7 @@
 /* init code */
 %initial-action{
 	dt_script = file;
+	macro_file(file);
 
 	// start lexer
 	devtree_lex_reset();
@@ -332,6 +335,10 @@ idfr : IDFR												{ $$ = STRCACHE($1); }
 
 
 /* global functions */
+int devtree_parser_errsym(){
+	return YYSYMBOL_YYEOF;
+}
+
 int devtree_parser_error(char const *fmt, ...){
 	va_list lst;
 
@@ -364,7 +371,7 @@ int devtree_parser_strcpy(char *dst, char const *src, size_t n, int token){
 		// trigger a parser error
 		// this is not the nicest way to trigger an error since it will cause a syntax
 		// error even though it is not a syntax error and therefor confuse the user
-		return YYSYMBOL_YYEOF;
+		return devtree_parser_errsym();
 	}
 
 	strncpy(dst, src, n);
