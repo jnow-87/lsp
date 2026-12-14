@@ -360,6 +360,7 @@ int devtree_parser_error(char const *fmt, ...){
 		dprintf(log_filed(), ": %s", strerror(errno));
 
 	dprintf(log_filed(), "\n");
+	errno = 0;
 
 	return -1;
 }
