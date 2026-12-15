@@ -122,9 +122,11 @@
 %								{ return MODULO; }
 &&								{ return LOGAND; }
 \|\|							{ return LOGOR; }
+!								{ return LOGNOT; }
 &								{ return BITAND; }
 \|								{ return BITOR; }
 \^								{ return BITXOR; }
+~								{ return BITNOT; }
 \<=								{ return LESSEREQ; }
 >=								{ return GREATEREQ; }
 \<<=							{ return LSHIFTEQ; }

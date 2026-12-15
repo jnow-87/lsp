@@ -44,7 +44,7 @@
 	#define STRCACHE(s)					EABORT_VAL(strcache(s), char const *, == NULL, _s)
 	#define FMT_TYPE(type, array_limit)	EABORT_VAL(fmt_type(type, array_limit), char const *, == NULL, _t)
 
-	#define INCOMPLETE_VALUE	STRCACHE("...")	// string to be used for non-literal expressions
+	#define INCOMPLETE_VALUE			STRCACHE("...")	// string to be used for non-literal expressions
 
 
 	/* external prototypes */
@@ -142,9 +142,11 @@
 %token MODULO
 %token LOGAND
 %token LOGOR
+%token LOGNOT
 %token BITAND
 %token BITOR
 %token BITXOR
+%token BITNOT
 %token LESSEREQ
 %token GREATEREQ
 %token LSHIFTEQ
@@ -305,6 +307,8 @@ multiplicative : unary									{ $$ = $1; }
 
 unary : attr-ref UNARYPLUS								{ $$ = INCOMPLETE_VALUE; }
 	  | UNARYPLUS attr-ref								{ $$ = INCOMPLETE_VALUE; }
+	  | LOGNOT value									{ $$ = INCOMPLETE_VALUE; }
+	  | BITNOT value									{ $$ = INCOMPLETE_VALUE; }
 	  | value											{ $$ = $1; }
 	  ;
 
