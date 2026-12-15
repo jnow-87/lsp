@@ -315,8 +315,9 @@ unary : attr-ref UNARYPLUS								{ $$ = INCOMPLETE_VALUE; }
 value : const											{ $$ = $1; }
 	  | array											{ $$ = INCOMPLETE_VALUE; }
 	  | attr-ref										{ $$ = INCOMPLETE_VALUE; }
-	  | '(' expression ')'								{ $$ = $2; }
 	  | idfr											{ $$ = $1; }
+	  | '(' expression ')'								{ $$ = $2; }
+	  | '(' builtin-type ')' value						{ $$ = $4; }
 	  ;
 
 /* values */
