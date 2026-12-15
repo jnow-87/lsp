@@ -129,6 +129,7 @@ file_t *symtab_file_lookup(char const *uri){
 }
 
 int symtab_macro_add(char const *name, vector_t *text, vector_t *args, file_t *file, size_t line, size_t column){
+	int r = -1;
 	macro_t macro;
 
 
@@ -144,10 +145,10 @@ int symtab_macro_add(char const *name, vector_t *text, vector_t *args, file_t *f
 		vector_reset(text);
 
 	if(map_lookup(&file->macros, name) != NULL)
-		goto_err(err, ERRORLOC(file, line, "macro %s already defined", name));
+		goto_err(err_1, ERRORLOC(file, line, "macro %s already defined", name));
 
 	if(macro.text == NULL || macro.signature == NULL || map_add(&file->macros, name, &macro) == NULL)
-		goto_err(err, ERRORLOC(file, line, "macro allocation failed"));
+		goto_err(err_0, ERRORLOC(file, line, "macro allocation failed"));
 
 	VERBOSE(
 		"macro: name=%s, line=%zu, column=%zu\n"
@@ -161,11 +162,14 @@ int symtab_macro_add(char const *name, vector_t *text, vector_t *args, file_t *f
 	return 0;
 
 
-err:
+err_1:
+	r = 0;	// treat an error as warning
+
+err_0:
 	vector_reset(&macro.args);
 	free((void*)macro.text);
 
-	return -1;
+	return r;
 }
 
 int symtab_macro_arg_add(vector_t *args, char const *name){
