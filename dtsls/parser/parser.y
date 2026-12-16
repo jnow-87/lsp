@@ -44,7 +44,7 @@
 	#define STRCACHE(s)					EABORT_VAL(strcache(s), char const *, == NULL, _s)
 	#define FMT_TYPE(type, array_limit)	EABORT_VAL(fmt_type(type, array_limit), char const *, == NULL, _t)
 
-	#define INCOMPLETE_VALUE	STRCACHE("...")	// string to be used for non-literal expressions
+	#define INCOMPLETE_VALUE			STRCACHE("...")	// string to be used for non-literal expressions
 
 
 	/* external prototypes */
@@ -107,6 +107,8 @@
 	} type_attr;
 }
 
+%destructor { vector_reset(&$$); } <v>
+
 /* terminals */
 // preproc
 %token INCLUDE
@@ -140,9 +142,11 @@
 %token MODULO
 %token LOGAND
 %token LOGOR
+%token LOGNOT
 %token BITAND
 %token BITOR
 %token BITXOR
+%token BITNOT
 %token LESSEREQ
 %token GREATEREQ
 %token LSHIFTEQ
@@ -215,11 +219,11 @@ macro : idfr macro-text									{ EABORT(symtab_macro_add($1, &$2, NULL, file, @
 	  ;
 
 macro-args : %empty										{ $$ = VECTOR_INITIALISER(sizeof(char*)); devtreeunput(','); }
-		   | macro-args ',' idfr						{ EABORT(symtab_macro_arg_add(&$$, $3)); }
+		   | macro-args ',' idfr						{ $$ = $1; EABORT(symtab_macro_arg_add(&$$, $3)); }
 		   ;
 
 macro-text : %empty										{ $$ = VECTOR_INITIALISER(sizeof(char*)); }
-		   | macro-text STRING							{ EABORT(vector_add(&$$, &(char const*){ STRCACHE($2) })); }
+		   | macro-text STRING							{ $$ = $1; EABORT(vector_add(&$$, &(char const*){ STRCACHE($2) })); }
 		   ;
 
 /* typedef */
@@ -227,10 +231,10 @@ typedef : TYPEDEF '{' type-body '}' idfr				{ EABORT(symtab_type_add($5, &$3, fi
 		;
 
 type-body : %empty										{ $$ = VECTOR_INITIALISER(sizeof(type_attr_t)); }
-		  | type-body ';'								{ }
-		  | type-body assert ';'						{ }
-		  | type-body type-attr ';'						{ EABORT(symtab_type_attr_add(&$$, $2.name, $2.type, NULL)); }
-		  | type-body type-attr ASSIGN expression ';'	{ EABORT(symtab_type_attr_add(&$$, $2.name, $2.type, $4)); }
+		  | type-body ';'								{ $$ = $1; }
+		  | type-body assert ';'						{ $$ = $1; }
+		  | type-body type-attr ';'						{ $$ = $1; EABORT(symtab_type_attr_add(&$$, $2.name, $2.type, NULL)); }
+		  | type-body type-attr ASSIGN expression ';'	{ $$ = $1; EABORT(symtab_type_attr_add(&$$, $2.name, $2.type, $4)); }
 		  ;
 
 type-attr : builtin-type idfr							{ $$.type = FMT_TYPE($1, NULL); $$.name = $2; }
@@ -303,14 +307,17 @@ multiplicative : unary									{ $$ = $1; }
 
 unary : attr-ref UNARYPLUS								{ $$ = INCOMPLETE_VALUE; }
 	  | UNARYPLUS attr-ref								{ $$ = INCOMPLETE_VALUE; }
+	  | LOGNOT value									{ $$ = INCOMPLETE_VALUE; }
+	  | BITNOT value									{ $$ = INCOMPLETE_VALUE; }
 	  | value											{ $$ = $1; }
 	  ;
 
 value : const											{ $$ = $1; }
 	  | array											{ $$ = INCOMPLETE_VALUE; }
 	  | attr-ref										{ $$ = INCOMPLETE_VALUE; }
-	  | '(' expression ')'								{ $$ = $2; }
 	  | idfr											{ $$ = $1; }
+	  | '(' expression ')'								{ $$ = $2; }
+	  | '(' builtin-type ')' value						{ $$ = $4; }
 	  ;
 
 /* values */
