@@ -6,6 +6,7 @@
  */
 
 
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +25,11 @@
 #include <utils/map.h>
 #include <utils/string.h>
 #include <utils/vector.h>
+
+
+/* macros */
+#define ERRORLOC(file, line, fmt, ...) \
+	"%s:%zu: " fmt, file->path, line, ##__VA_ARGS__
 
 
 /* local/static prototypes */
@@ -137,8 +143,11 @@ int symtab_macro_add(char const *name, vector_t *text, vector_t *args, file_t *f
 	if(text != NULL)
 		vector_reset(text);
 
+	if(map_lookup(&file->macros, name) != NULL)
+		goto_err(err, ERRORLOC(file, line, "macro %s already defined", name));
+
 	if(macro.text == NULL || macro.signature == NULL || map_add(&file->macros, name, &macro) == NULL)
-		return devtree_parser_error("macro allocation failed");
+		goto_err(err, ERRORLOC(file, line, "macro allocation failed"));
 
 	VERBOSE(
 		"macro: name=%s, line=%zu, column=%zu\n"
@@ -150,6 +159,13 @@ int symtab_macro_add(char const *name, vector_t *text, vector_t *args, file_t *f
 	);
 
 	return 0;
+
+
+err:
+	vector_reset(&macro.args);
+	free((void*)macro.text);
+
+	return -1;
 }
 
 int symtab_macro_arg_add(vector_t *args, char const *name){
@@ -163,6 +179,9 @@ int symtab_type_add(char const *name, vector_t *attrs, file_t *file, size_t line
 	type_t type;
 
 
+	if(map_lookup(&file->types, name) != NULL)
+		goto_err(err, ERRORLOC(file, line, "type %s already defined", name));
+
 	type.name = name;
 	type.attrs = *attrs;
 	type.file = file;
@@ -171,11 +190,8 @@ int symtab_type_add(char const *name, vector_t *attrs, file_t *file, size_t line
 	type.signature = fmt_type_signature(attrs, false);
 	type.signature_no_defaults = fmt_type_signature(attrs, true);
 
-	if(type.signature == NULL || type.signature_no_defaults == NULL)
-		goto err;
-
-	if(map_add(&file->types, name, &type) == NULL)
-		goto err;
+	if(type.signature == NULL || type.signature_no_defaults == NULL || map_add(&file->types, name, &type) == NULL)
+		goto_err(err, ERRORLOC(file, line, "type allocation failed", name));
 
 	VERBOSE(
 		"type: name=%s, line=%zu, column=%zu\n"
@@ -190,7 +206,9 @@ int symtab_type_add(char const *name, vector_t *attrs, file_t *file, size_t line
 
 
 err:
-	return devtree_parser_error("type allocation failed");
+	vector_reset(attrs);
+
+	return -1;
 }
 
 int symtab_type_attr_add(vector_t *attrs, char const *name, char const *type, char const *value){
@@ -213,6 +231,9 @@ int symtab_node_add(char const *name, char const *type, file_t *file, size_t lin
 	node_t node;
 
 
+	if(map_lookup(&file->nodes, name) != NULL)
+		return ERROR(ERRORLOC(file, line, "node %s already defined", name));
+
 	node.name = name;
 	node.type = type;
 	node.file = file;
@@ -220,7 +241,7 @@ int symtab_node_add(char const *name, char const *type, file_t *file, size_t lin
 	node.line = line;
 
 	if(map_add(&file->nodes, name, &node) == NULL)
-		return devtree_parser_error("node allocation failed");
+		return ERROR(ERRORLOC(file, line, "node allocation failed", name));
 
 	VERBOSE("node: name=%s, type=%s, line=%zu, column=%zu", name, type, line, column);
 
@@ -415,9 +436,7 @@ err_1:
 	free(file);
 
 err_0:
-	ERROR("file allocation failed \"%s\"", *key);
-
-	return -1;
+	return ERROR("file allocation failed \"%s\"", *key);
 }
 
 static void file_kvfree(void *key, void *val){

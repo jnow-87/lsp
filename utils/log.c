@@ -70,6 +70,7 @@ int log_vprint(log_lvl_t lvl, char const *fmt, va_list lst){
 		dprintf(log_fd, ": %s", strerror(errno));
 
 	dprintf(log_fd, "\n");
+	errno = 0;
 
 	return -(lvl == LOG_ERROR);
 }
