@@ -16,7 +16,7 @@
 %{
 	#include <stdbool.h>
 	#include <stdio.h>
-	#include <dtsls/parser/lexer.lex.h>
+	#include <dtsls/parser/devtree.lex.h>
 	#include <dtsls/macro.h>
 	#include <dtsls/symtab.h>
 	#include <utils/log.h>

@@ -8,7 +8,7 @@
 
 #include <stdbool.h>
 #include <ctype.h>
-#include <dtsls/parser/parser.tab.h>
+#include <dtsls/parser/devtree.tab.h>
 #include <dtsls/macro.h>
 #include <dtsls/symtab.h>
 #include <utils/log.h>

@@ -14,7 +14,7 @@
 
 %{
 	#include <dtsls/macro.h>
-	#include <dtsls/parser/parser.tab.h>
+	#include <dtsls/parser/devtree.tab.h>
 	#include <stdlib.h>
 
 

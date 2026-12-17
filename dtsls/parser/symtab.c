@@ -18,7 +18,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <dtsls/config.h>
-#include <dtsls/parser/parser.tab.h>
+#include <dtsls/parser/devtree.tab.h>
 #include <dtsls/symtab.h>
 #include <utils/file.h>
 #include <utils/log.h>

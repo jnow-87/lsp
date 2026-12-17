@@ -8,12 +8,12 @@
 
 
 obj-y := \
-	lexer.lex.o \
-	parser.tab.o \
+	devtree.lex.o \
+	devtree.tab.o \
 	macro.o \
 	symtab.o
 
 
-$(loc_build_tree)/parser.tab.o: $(loc_build_tree)/lexer.lex.o
-$(loc_build_tree)/lexer.lex.o: $(loc_build_tree)/parser.tab.c
-$(loc_build_tree)/symtab.o: $(loc_build_tree)/parser.tab.c
+$(loc_build_tree)/devtree.tab.o: $(loc_build_tree)/devtree.lex.o
+$(loc_build_tree)/devtree.lex.o: $(loc_build_tree)/devtree.tab.c
+$(loc_build_tree)/symtab.o: $(loc_build_tree)/devtree.tab.c
