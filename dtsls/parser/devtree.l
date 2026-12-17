@@ -56,7 +56,6 @@
 
 /* start states */
 %x PREPROC
-%x PP_INC
 %x PP_DEF
 %x PP_ARGS
 %x PP_TEXT
@@ -72,15 +71,10 @@
 
 	/* preprocessor */
 #[ \t]*							{ BEGIN PREPROC; }
-<PREPROC>include[ \t]*			{ BEGIN PP_INC; return INCLUDE; }
 <PREPROC>define[ \t]*			{ BEGIN PP_DEF; return DEFINE; }
 <PREPROC>\\\r?\n				{ INC_LINE; /* skip over line concatenations using '\\' */}
 <PREPROC>\n						{ INC_LINE; BEGIN INITIAL; }
 <PREPROC>.						{ }
-
-<PP_INC>[<>\"]					{ return devtreetext[0]; }
-<PP_INC>[a-zA-Z0-9\/\._-]+		{ return STRVAL(HEADER); }
-<PP_INC>\n						{ INC_LINE; BEGIN INITIAL; }
 
 <PP_DEF>[a-zA-Z][a-zA-Z_0-9]*	{ BEGIN PP_TEXT; return STRVAL(IDFR); }
 <PP_DEF>[a-zA-Z][a-zA-Z_0-9]*\(	{ BEGIN PP_ARGS; devtreeunput('('); return STRCPY(-1, IDFR); }

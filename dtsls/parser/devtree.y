@@ -111,10 +111,8 @@
 
 /* terminals */
 // preproc
-%token INCLUDE
 %token DEFINE
 %token PP_TEXT_END
-%token <s> HEADER
 
 // general
 %token <s> INT
@@ -205,8 +203,6 @@ start : devtree											{ cleanup(); }
 /* sections */
 devtree : %empty										{ }
 		| error	';'										{ yyerrok; }
-		| devtree INCLUDE '<' HEADER '>'				{ symtab_file_stage($4, file, NULL); }
-		| devtree INCLUDE '"' HEADER '"'				{ symtab_file_stage($4, file, NULL); }
 		| devtree DEFINE macro PP_TEXT_END				{ }
 		| devtree ';'									{ }
 		| devtree typedef ';'							{ }

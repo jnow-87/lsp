@@ -10,10 +10,12 @@
 obj-y := \
 	devtree.lex.o \
 	devtree.tab.o \
+	include.lex.o \
 	macro.o \
 	symtab.o
 
 
 $(loc_build_tree)/devtree.tab.o: $(loc_build_tree)/devtree.lex.o
 $(loc_build_tree)/devtree.lex.o: $(loc_build_tree)/devtree.tab.c
-$(loc_build_tree)/symtab.o: $(loc_build_tree)/devtree.tab.c
+
+$(loc_build_tree)/symtab.o: $(loc_build_tree)/devtree.tab.c $(loc_build_tree)/include.lex.c

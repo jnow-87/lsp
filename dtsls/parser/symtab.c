@@ -18,6 +18,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <dtsls/config.h>
+#include <dtsls/include.h>
 #include <dtsls/parser/devtree.tab.h>
 #include <dtsls/symtab.h>
 #include <utils/file.h>
@@ -114,10 +115,10 @@ int symtab_file_stage(char const *name, file_t *parent, char const *text){
 	if(file->staged || (file->text != NULL && (text == NULL || (strcmp(file->text, text) == 0))))
 		return 0;
 
-	if(file_reset(file, text) != 0 || vector_add(&staged_files, &file) != 0)
+	if(file_reset(file, text) != 0 || include_parse(file) != 0 || vector_add(&staged_files, &file) != 0)
 		goto err;
 
-	VERBOSE("stage file %s", uri);
+	VERBOSE("stage file: %s", file->uri);
 	file->staged = true;
 
 	return 0;
