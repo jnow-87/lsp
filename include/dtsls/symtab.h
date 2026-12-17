@@ -21,6 +21,7 @@ typedef struct file_t{
 	char const *uri,
 			   *path,
 			   *text;
+	bool staged;
 
 	vector_t header;
 	map_t macros,

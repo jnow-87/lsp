@@ -18,7 +18,8 @@
 #include <string.h>
 #include <unistd.h>
 #include <dtsls/config.h>
-#include <dtsls/parser/parser.tab.h>
+#include <dtsls/include.h>
+#include <dtsls/parser/devtree.tab.h>
 #include <dtsls/symtab.h>
 #include <utils/file.h>
 #include <utils/log.h>
@@ -69,6 +70,8 @@ int symtab_update(char const *file_name, char const *text){
 
 	vector_for_each(&staged_files, file){
 		VERBOSE("parse file %s", (*file)->path);
+
+		(*file)->staged = false;
 		devtreeparse(*file);
 	}
 
@@ -109,13 +112,14 @@ int symtab_file_stage(char const *name, file_t *parent, char const *text){
 		goto  err;
 
 	// do not stage files that haven't been modified
-	if(file->text != NULL && (text == NULL || (strcmp(file->text, text) == 0)))
+	if(file->staged || (file->text != NULL && (text == NULL || (strcmp(file->text, text) == 0))))
 		return 0;
 
-	if(file_reset(file, text) != 0 || vector_add(&staged_files, &file) != 0)
+	if(file_reset(file, text) != 0 || include_parse(file) != 0 || vector_add(&staged_files, &file) != 0)
 		goto err;
 
-	VERBOSE("stage file %s", uri);
+	VERBOSE("stage file: %s", file->uri);
+	file->staged = true;
 
 	return 0;
 
@@ -425,6 +429,7 @@ static int file_kvalloc(void const **key, void **val){
 
 	file->text = NULL;
 	file->path = file->uri + 7;
+	file->staged = false;
 	file->header = VECTOR_INITIALISER(sizeof(file_t*));
 	file->macros = MAP_INITIALISER(map_hash_str, map_kmatch_str, macro_kvalloc, macro_kvfree);
 	file->types = MAP_INITIALISER(map_hash_str, map_kmatch_str, type_kvalloc, type_kvfree);
